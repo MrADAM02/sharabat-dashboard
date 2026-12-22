@@ -414,7 +414,12 @@ Changes made during M5:
 
 **Acceptance:** In live mode, the Overview KPIs and feed update within a few seconds and stop when paused. Swapping in a different transport requires no page changes (proved by a unit test with a fake transport). Lighthouse on Overview: performance ≥ 90 and accessibility ≥ 95. Initial JS ≤ 250 KB gzipped, excluding the lazy ECharts and XLSX chunks. A clean production deploy runs from CI.
 
-**Status (2026-12-23): done, not yet deployed.**
+**Status (2026-12-23): done and deployed** (commit 4f0b422, 532.55 KB gzipped upload, Worker startup 330 ms).
+- **On the deployed Worker:**
+  - All 11 Playwright smoke tests pass (`E2E_BASE_URL=https://sharabat-admin.ahmadon212.workers.dev pnpm test:e2e`).
+  - Lighthouse on Overview: desktop performance 93, accessibility 100, best practices 100. Mobile preset: performance 79, accessibility 100, best practices 100.
+  - CPU across 163 requests in the default 30-day views: p50 4 ms, p90 11 ms, max 34 ms (cold SPA-shell requests); all ok.
+  - JS: Overview 306 KB with Chart.js, Orders 246 KB.
 - **Real-time:** `transport.ts` → `hub.ts` → `stores/realtime.ts` → `useRealtime()`. Verified with Playwright on the production build:
   - Live mode adds matching orders to the Overview KPIs (count-up) and prepends events to the feed within seconds. Large orders toast.
   - Pause stops updates and survives a reload.
