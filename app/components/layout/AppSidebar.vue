@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import { useSidebar } from '@/components/ui/sidebar'
 import { navSections } from '~/lib/navigation'
 
 const { t } = useI18n()
 const route = useRoute()
+const { setOpenMobile } = useSidebar()
+
+// shadcn's mobile drawer stays open on navigation; close it so the new page is visible.
+watch(() => route.path, () => setOpenMobile(false))
 
 function isActive(to: string) {
   return to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(`${to}/`)
