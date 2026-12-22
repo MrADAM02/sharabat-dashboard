@@ -361,14 +361,17 @@ Changes made during M3:
 
 **Acceptance:** Every page has loading, empty and error states (an injected 500 shows a retry card). The ECharts chunk loads only on `/analytics` (checked in the build analyzer). Each page passes a quick axe check (no critical issues) in both directions. Every page reacts to the global filters where they apply.
 
-**Status (2026-12-22): done, not yet deployed.** Verified on the production build under `wrangler dev`.
+**Status (2026-12-22): done; deployed** (startup 250 ms, 536 KB gzipped). Verified on the production build under `wrangler dev`.
 - Playwright (ar + en; dark for Customers, Analytics and Inventory): product drawer (`?product=`), Inventory tab (`?tab=`), "below reorder level" (= `stockStatuses=low&stockStatuses=out`), segment cards toggling the table's segment filter, customer drawer (`?customer=`, recent orders link to `/orders?order=`), map tooltip, permission-matrix edits with the local-only banner, density surviving navigation. Segment cards change with the global range. No console errors.
 - Injected 500s (route interception) on Products, Customers, Analytics (3 widgets) and Users show retry cards; retry recovers. A 403 shows the "no access" state without retry.
 - axe (@axe-core/playwright) on every page in both directions, light and dark: no critical or serious issues. The one remaining (moderate) finding was fixed afterwards: the sidebar brand sat outside any landmark.
 - ECharts: one 161 KB (gzipped) chunk, requested only on `/analytics`; the 16 KB GeoJSON is fetched by the map component.
 - Client JS downloaded (gzipped): Overview 319 KB, Orders 260, Products 253, Customers 252, Users 227, Settings 225, Analytics 479 (incl. ECharts 161 and Chart.js 68, both lazy). Still over M6's 250 KB target on Overview and Orders.
 - Vitest: 86 tests. New: product sales = KPI units = collection breakdown; product detail (single pass) = list values; inventory filters and urgency order; segment counts = active customers and Σ segment revenue = KPI revenue; the segment filter matches the card counts; customer search by id (regression); packed customer sorts against a reference comparator; cohorts; coupon totals.
-- Node timings for the full 18-month window (fixture, per call): products 1.8 ms, product detail 1.5, customers 1.9, segments 0.8, coupons 0.7, region breakdown 1.1, channel split 1.7. Deployed CPU still to be measured with `wrangler tail`.
+- Node timings for the full 18-month window (fixture, per call): products 1.8 ms, product detail 1.5, customers 1.9, segments 0.8, coupons 0.7, region breakdown 1.1, channel split 1.7. Deployed CPU (`wrangler tail`, 8 runs each, all `ok`):
+  - 30-day defaults: products 5 ms, customers 7, inventory 7, coupons 5; users/roles/permissions/cohorts 1–2.
+  - Full 18-month window: products 17, product detail 10, customers 15 (by name 12), segments 13, region breakdown 14, channel split 15, top products 19, collection breakdown 19 (max 38).
+  - So deployed costs run ~8–10× the Node timings, the same before and after the startup precompute. That points to short-lived isolates running mostly unoptimised code, so only less work per request helps. **Open for M6:** daily rollups per (day × channel × region × …) for wide ranges with no fine filters, or capping "All time" to coarser buckets. The default views are within budget.
 
 Changes made during M4:
 - Contract (additive): `CustomerSegmentDto` and `GET /api/customers/segments` (segment cards). `/api/customers` lists customers with at least one order matching the filters (range, channels, …); `segments` and `q` apply to the customer (q matches the name or an exact customer id).
