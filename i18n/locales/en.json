@@ -1,0 +1,92 @@
+{
+  "app": {
+    "name": "Sharabat",
+    "title": "Sharabat Admin",
+    "skipToContent": "Skip to content"
+  },
+  "nav": {
+    "main": "Main navigation",
+    "sections": {
+      "store": "Store",
+      "insights": "Insights",
+      "admin": "Admin"
+    },
+    "overview": "Overview",
+    "orders": "Orders",
+    "products": "Products & Inventory",
+    "customers": "Customers",
+    "analytics": "Analytics",
+    "users": "Users & Roles",
+    "settings": "Settings"
+  },
+  "topbar": {
+    "toggleSidebar": "Toggle sidebar",
+    "live": "Live",
+    "paused": "Paused",
+    "liveSoon": "Live updates arrive in milestone 6"
+  },
+  "locale": {
+    "switchTo": "العربية",
+    "label": "Language"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "roles": {
+    "label": "Role",
+    "switchSoon": "Role switching arrives in milestone 5",
+    "admin": "Admin",
+    "storeManager": "Store Manager",
+    "marketing": "Marketing",
+    "support": "Support"
+  },
+  "pages": {
+    "overview": {
+      "title": "Overview",
+      "description": "Sales performance, key metrics and live activity."
+    },
+    "orders": {
+      "title": "Orders",
+      "description": "Every order across channels, with filters and export."
+    },
+    "products": {
+      "title": "Products & Inventory",
+      "description": "Catalogue, sizes and packs, and stock levels per warehouse."
+    },
+    "customers": {
+      "title": "Customers",
+      "description": "Segments, cohorts, cities and lifetime value."
+    },
+    "analytics": {
+      "title": "Analytics",
+      "description": "Regions, channels, campaigns and coupons, and pack mix."
+    },
+    "users": {
+      "title": "Users & Roles",
+      "description": "Team members and the permission matrix."
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "Language, theme and demo dataset information."
+    },
+    "login": {
+      "title": "Sign in",
+      "description": "Pick a role to explore the demo dashboard."
+    },
+    "notFound": {
+      "title": "Page not found",
+      "description": "We couldn't find the page you asked for.",
+      "back": "Back to Overview"
+    }
+  },
+  "placeholder": {
+    "title": "Under construction",
+    "body": "This page is built in milestone {milestone} of the plan."
+  },
+  "common": {
+    "close": "Close"
+  }
+}

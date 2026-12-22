@@ -1,0 +1,112 @@
+# Sharabat Admin — CLAUDE.md
+
+Sharabat Admin is a demo admin dashboard for Sharabat (شرابات), a Saudi sock e-commerce brand. It is **frontend only**. Nitro mock routes (`server/api/*`) serve generated data and copy the contract of a future ASP.NET Core API (clean architecture, hosted on Hetzner). When that API exists, it replaces the mock layer by changing `runtimeConfig.public.apiBase`, and **no page code changes**.
+
+The full plan, milestones and acceptance criteria are in [docs/PLAN.md](docs/PLAN.md). Check it before starting a milestone, and tick off acceptance criteria there.
+
+## Stack
+- Nuxt (latest stable, `app/` srcDir), TypeScript strict, **`ssr: false`** (SPA; Nitro is only for `/api`)
+- Cloudflare **Workers + static assets**: Nitro preset `cloudflare-module`, deployed with `wrangler deploy`. Must stay within the **Free plan**: 10 ms CPU per request, 3 MB gzipped bundle.
+- shadcn-vue (Reka UI) + Tailwind v4 (`@tailwindcss/vite`), **`@lucide/vue`** icons (`lucide-vue-next` is deprecated), vue-sonner. Class merging uses shadcn's `cn` package (`import { cn } from 'cn'`), not clsx/tailwind-merge.
+- TanStack Table, Chart.js + vue-chartjs, ECharts (core build, **lazy-loaded, Analytics map only**)
+- Pinia, VueUse, @nuxtjs/i18n (ar default + en), @nuxtjs/color-mode, @nuxt/fonts
+- write-excel-file (dynamic import), @faker-js/faker (**seed script only**)
+- pnpm, Node ≥ 22, Vitest, Playwright, @nuxt/eslint
+- **TypeScript is pinned to `~6.0`.** The npm `latest` tag is TS 7 (the Go rewrite), and vue-tsc's Volar layer requires `typescript <7`. Don't upgrade until Volar supports it.
+- pnpm blocks dependency build scripts. Approved ones are listed under `allowBuilds` in `pnpm-workspace.yaml` (esbuild, workerd); approve new ones with `pnpm approve-builds <pkg>` after checking what they run.
+
+## Commands
+| Command | What it does |
+|---|---|
+| `pnpm dev` | dev server on :3000 (from M2: runs `seed` first if `server/data/` is empty) |
+| `pnpm seed` | (M2) regenerate `server/data/*.json` (`SEED_ANCHOR_DATE=YYYY-MM-DD` to pin the window) |
+| `pnpm build` | production build to `.output/` (from M2: seeds first) |
+| `pnpm preview` | serve the **existing** `.output/` under `wrangler dev` (workerd, :8787); run `pnpm build` first |
+| `pnpm lint` · `pnpm lint:rtl` · `pnpm typecheck` | ESLint · physical-direction class check · vue-tsc |
+| `pnpm test` · `pnpm test:e2e` | (M2) Vitest unit tests · (M6) Playwright smoke tests |
+| `pnpm deploy` | build + `wrangler deploy` (needs `wrangler login`) |
+
+Before calling work done, run `pnpm lint && pnpm lint:rtl && pnpm typecheck` (and `pnpm test` once it exists).
+
+## API contract rules (the most important section)
+- **DTOs live in `shared/types/`**. They are the contract with the future .NET API. Never change a DTO shape for UI convenience; adapt in the page or a composable instead. If the contract really must change, update `docs/PLAN.md` in the same change.
+- JSON follows ASP.NET Core defaults:
+  - camelCase properties; enums as **camelCase strings**
+  - optional fields are **omitted**, never sent as `null` (unless the type says `| null`)
+  - money is a SAR number (VAT-inclusive, 2 dp)
+  - timestamps are UTC ISO strings (`IsoDateTime`); calendar dates are Riyadh-local `YYYY-MM-DD` (`IsoDate`)
+- Errors are RFC 7807 **ProblemDetails**. Server code throws through `server/utils/problem.ts`, never with ad-hoc shapes.
+- Every endpoint takes the **one `FilterSpec`**. Query arrays use repeated keys (`channels=noon&channels=salla`), sort is `sort=field:dir` (repeatable), pages are **1-based**, and `pageSize` is at most 100. Empty array means no restriction.
+- **`shared/utils/filter-spec-query.ts` is the only parser and serializer** for FilterSpec. It is used by the URL sync, by the API client and by the server (`getFilterSpec(event)`). Don't parse query params anywhere else.
+- Frontend services (`app/services/api/*`) call **relative paths** (`/orders`) through `client.ts`, which adds the base URL and the `X-Demo-Role` header. Pages and components never call `$fetch`/`useFetch` on API URLs directly.
+- Reference data has `LocalizedText { ar, en }`. User-entered data (customer names, addresses) is a plain string.
+
+## Permissions (RBAC)
+- Check **permissions, never roles**: `can('orders.export')`, `v-can="'orders.export'"`, `definePageMeta({ permission: 'orders.read' })`. A comparison like `roleId ===` in `app/` is a bug.
+- The role → permission map lives only in `shared/utils/permissions.ts`.
+- The server is the authority. Every route calls `requirePermission(event, …)`, and responses go through `redact()`:
+  - without `finance.view`, cost, margin and profit fields are stripped
+  - without `customers.pii`, phone and address are masked and email is dropped
+- Hiding a button is a UX choice; the API must also refuse.
+
+## RTL / i18n
+- Arabic is the default locale (`dir="rtl"`); English is LTR. Every UI string goes through i18n, and both `i18n/locales/ar.json` and `en.json` must have every key.
+- **Logical Tailwind utilities only**: `ms-`/`me-`/`ps-`/`pe-`/`start-`/`end-`/`text-start`/`text-end`/`border-s`/`border-e`/`rounded-s`/`rounded-e`. Never `ml-`/`mr-`/`pl-`/`pr-`/`left-`/`right-`/`text-left`/`text-right`/`border-l`/`border-r`/`rounded-l`/`rounded-r`. `pnpm lint:rtl` enforces this.
+- `components.json` has `"rtl": true`, so `shadcn-vue add` generates mostly logical classes. **Still run `pnpm lint:rtl` after every add** and fix what's left: positioning tied to a `side` prop is often physical. Also translate any hard-coded English strings (sr-only labels, titles) with `$t()`.
+- Side props:
+  - `<Sheet side>` is **logical** here: `start | end | top | bottom`. It was changed from shadcn's `left | right`; keep it that way.
+  - `<Sidebar side="left">` means the inline-start side in shadcn's RTL mode. The mobile sheet gets mapped to `start`/`end`.
+  - Drawers and sheets open from `end`.
+- Direction-dependent icons (chevrons, arrows, "back") get `rtl:rotate-180`, the same convention the shadcn generator uses.
+- Locale persistence: the `sharabat_locale` cookie is read **twice**, by the inline head script in `nuxt.config.ts` (sets `lang`/`dir` before first paint) and by `app/plugins/locale-persist.client.ts` (sets the i18n locale before mount). Keep the two in sync. Browser-language detection is deliberately off so Arabic stays the default.
+- Charts: `rtl: true` on Chart.js legends and tooltips, and the time x-axis is mirrored in RTL (handled in `chart-theme.ts`; don't configure it per chart).
+
+## Formatting & time
+- Format **only** through `useFormat()` (Intl): `ar-SA-u-nu-latn-ca-gregory` (Latin digits, Gregorian calendar) and `en-SA`; currency SAR; time zone `Asia/Riyadh`. Never build currency, number or date strings by hand. Bare `ar-SA` would switch to Arabic-Indic digits and the Hijri calendar.
+- Tables, KPIs and any column of numbers use `tabular-nums`.
+- Store UTC; aggregate by Riyadh day. Riyadh is fixed UTC+3 with no DST. Server-side bucketing uses `shared/utils/riyadh-time.ts` only.
+
+## Brand & design tokens
+Use the semantic tokens in `app/assets/css/main.css`; don't scatter hex values through components.
+
+| Token | Light | Dark | Notes |
+|---|---|---|---|
+| page background | cream `#F4EFE6` | `#0F1B2B` | |
+| card / surface | white | `#17263A` | |
+| text | navy `#1C2E45` | cream `#F4EFE6` | |
+| primary (buttons) | `#B0553C` + white text | same | ≈5.0:1 contrast |
+| link / accent text | `#B0553C` **on white cards only** | `#E08A6E` | only ≈4.4:1 on cream, so no small terracotta text on the page background |
+| danger | `#A63A32` | | |
+| success | fill/icon `#5E8A6C`, text `#4A7056` | | `#5E8A6C` fails AA as small text |
+
+- Terracotta `#C96A4F`, sage `#7A9E86`, mustard `#D9A441` and sand `#B8A994` are **fills, icons and chart colours only**. **Mustard and sand are never text.**
+- Chart series order: terracotta, navy, sage, mustard, sand. In dark mode, navy is replaced by a light slate (`#9DB0C8`). Take colours from `chart-theme.ts`.
+- Fonts: `Outfit, "IBM Plex Sans Arabic", system-ui` in a single stack. Outfit has no Arabic glyphs, so Arabic falls through to Plex automatically. Don't switch fonts per locale. Two settings in `nuxt.config.ts` keep this working; **don't remove either**:
+  - `fallbacks: []` on Outfit. Otherwise @nuxt/fonts inserts local "Outfit Fallback: Segoe UI/Arial" faces, which have Arabic glyphs, so Arabic renders in Segoe UI.
+  - `global: true` on IBM Plex Sans Arabic. @nuxt/fonts only resolves the *first* family of a `font-family` declaration, so without it Plex gets no `@font-face` at all.
+  - To verify which font actually renders, use Chromium's CDP `CSS.getPlatformFontsForNode`. Outfit does have real tabular figures (`tnum`).
+- Logos (`public/brand/`): render with `<img>`, **never inline the SVG**. All four files use the same `id="sock-body"` clipPath, so two inlined logos on one page would break each other. Use the `-dark` variants in dark mode.
+
+## Mock data
+- `pnpm seed` (`scripts/seed/`) writes compact tuple/dictionary JSON to **`server/data/`**. That folder is generated and gitignored: **never hand-edit or commit it**. Use `server/data/`, not `server/assets/`; Nitro already bundles `server/assets/` as storage, so importing data from there would put it in the bundle twice.
+- The fixed faker seed and an 18-month window ending on the build day (or `SEED_ANCHOR_DATE`) mean the same seed and anchor always produce identical data. A test enforces this.
+- The seed fails if the gzipped data is over **1.5 MB**. Keep it under.
+- `server/utils/db.ts` hydrates the data **once at module scope** (Worker startup). Request handlers must not parse JSON or loop over the full dataset more than needed. Narrow to the date range by binary search first. Per-request CPU budget is **under 10 ms**.
+- No runtime data generation on the server. No faker (or any seed code) imported into `app/`. The client realtime simulator uses its own small seeded PRNG.
+- Artificial latency (`server/utils/latency.ts`, 150–450 ms) is wall-clock only; set it to 0 in tests.
+
+## Real-time
+- `useRealtime()` sits on a `RealtimeTransport` interface (`app/realtime/transport.ts`). Today that's the simulator; later SignalR. Event names (`order.created`, `order.shipped`, `stock.low`) and payloads (`shared/types/realtime.ts`) must match the future hub. Pages only use `useRealtime()`, never a transport directly.
+- Toasts and feed items respect permissions (e.g. `stock.low` needs `inventory.read`). Respect `prefers-reduced-motion` for animated KPIs.
+
+## Dependencies
+- Lean first. **Ask before adding any client dependency over ~30 KB gzipped.** Heavy libraries (ECharts, write-excel-file, a future `@microsoft/signalr`) load only through dynamic `import()` / `defineAsyncComponent`.
+- Use what's already here before adding anything: VueUse for browser utilities, Intl for formatting, `@internationalized/date` (comes with the date picker) for calendar maths on the client.
+
+## Code conventions
+- Composition API with `<script setup lang="ts">`. No `any` in `shared/` or `server/`.
+- Components are auto-imported **by file name without a folder prefix** (`components/layout/AppSidebar.vue` → `<AppSidebar>`), so file names must be unique across folders. `components/ui/` is registered by shadcn-nuxt with no prefix (`<Button>`, `<Sidebar>`). Don't create app components whose names clash with shadcn ones.
+- Navigation lives in `app/lib/navigation.ts`, with the required permission next to each item.
+- Pinia stores: `filters` (global FilterSpec ↔ URL via `useFilterSync()`), `auth` (session + permissions), `realtime`, `ui`. Filter state that should survive a reload belongs in the URL query, not in local state.
+- Every data view has loading (skeleton), empty and error (retry) states.
+- Tests: query engine, FilterSpec round-trip, redaction, Riyadh bucketing and cross-widget totals get Vitest unit tests in `tests/unit/`. When fixing a bug in any of them, add a test that reproduces it.

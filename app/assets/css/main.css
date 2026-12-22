@@ -1,0 +1,175 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Sharabat brand tokens. Components use the semantic tokens below (bg-background,
+ * text-primary, …), never raw hex. Contrast notes live in CLAUDE.md (Brand & design tokens).
+ */
+@theme {
+  --color-terracotta: #c96a4f;
+  --color-terracotta-strong: #b0553c;
+  --color-navy: #1c2e45;
+  --color-cream: #f4efe6;
+  --color-sage: #7a9e86;
+  --color-mustard: #d9a441; /* fills only, never text */
+  --color-sand: #b8a994; /* fills only, never text */
+}
+
+@theme inline {
+  /* Outfit has no Arabic glyphs, so Arabic text falls through to IBM Plex Sans Arabic. */
+  --font-sans: "Outfit", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-warning: var(--warning);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --radius: 0.625rem;
+
+  --background: #f4efe6; /* cream page */
+  --foreground: #1c2e45; /* navy text */
+  --card: #ffffff;
+  --card-foreground: #1c2e45;
+  --popover: #ffffff;
+  --popover-foreground: #1c2e45;
+  --primary: #b0553c; /* buttons: white text ≈ 5.0:1 */
+  --primary-foreground: #ffffff;
+  --secondary: #ede6d9;
+  --secondary-foreground: #1c2e45;
+  --muted: #efe9de;
+  --muted-foreground: #586577; /* ≈ 5.9:1 on white, 5.2:1 on cream */
+  --accent: #f4efe6;
+  --accent-foreground: #1c2e45;
+  --destructive: #a63a32;
+  --border: #e3dacb;
+  --input: #d9cfbe;
+  --ring: #b0553c;
+  --link: #b0553c; /* small text only on white cards (≈ 4.4:1 on cream) */
+  --success: #5e8a6c; /* fills / icons */
+  --success-text: #4a7056;
+  --warning: #d9a441; /* fills / icons */
+
+  --chart-1: #c96a4f;
+  --chart-2: #1c2e45;
+  --chart-3: #7a9e86;
+  --chart-4: #d9a441;
+  --chart-5: #b8a994;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1c2e45;
+  --sidebar-primary: #b0553c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f4efe6;
+  --sidebar-accent-foreground: #1c2e45;
+  --sidebar-border: #e3dacb;
+  --sidebar-ring: #b0553c;
+}
+
+.dark {
+  --background: #0f1b2b;
+  --foreground: #f4efe6;
+  --card: #17263a;
+  --card-foreground: #f4efe6;
+  --popover: #17263a;
+  --popover-foreground: #f4efe6;
+  --primary: #b0553c;
+  --primary-foreground: #ffffff;
+  --secondary: #213450;
+  --secondary-foreground: #f4efe6;
+  --muted: #1d2e45;
+  --muted-foreground: #a9b4c2; /* ≈ 7.3:1 on surfaces */
+  --accent: #213450;
+  --accent-foreground: #f4efe6;
+  --destructive: #e58a80; /* #A63A32 is too dark to read on dark surfaces */
+  --border: rgb(244 239 230 / 0.12);
+  --input: rgb(244 239 230 / 0.18);
+  --ring: #e08a6e;
+  --link: #e08a6e; /* ≈ 5.9:1 on surfaces */
+  --success: #6f9c7d;
+  --success-text: #8db89a;
+  --warning: #d9a441;
+
+  --chart-1: #c96a4f;
+  --chart-2: #9db0c8; /* navy is invisible on dark surfaces */
+  --chart-3: #7a9e86;
+  --chart-4: #d9a441;
+  --chart-5: #b8a994;
+
+  --sidebar: #17263a;
+  --sidebar-foreground: #f4efe6;
+  --sidebar-primary: #b0553c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #213450;
+  --sidebar-accent-foreground: #f4efe6;
+  --sidebar-border: rgb(244 239 230 / 0.12);
+  --sidebar-ring: #e08a6e;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  /* Arabic script needs a little more line height than Latin. */
+  html[lang^="ar"] body {
+    line-height: 1.65;
+  }
+}

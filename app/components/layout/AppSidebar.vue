@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { navSections } from '~/lib/navigation'
+
+const { t } = useI18n()
+const route = useRoute()
+
+function isActive(to: string) {
+  return to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(`${to}/`)
+}
+</script>
+
+<template>
+  <!-- side="left" is the inline-start side in shadcn-vue's RTL mode (right in Arabic). -->
+  <Sidebar side="left" collapsible="icon">
+    <SidebarHeader class="h-14 justify-center border-b border-sidebar-border">
+      <NuxtLink to="/" class="rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+        <BrandMark class="group-data-[collapsible=icon]:hidden" />
+        <BrandMark :show-name="false" class="hidden group-data-[collapsible=icon]:flex" />
+      </NuxtLink>
+    </SidebarHeader>
+
+    <SidebarContent>
+      <nav :aria-label="t('nav.main')">
+        <SidebarGroup v-for="section in navSections" :key="section.labelKey">
+          <SidebarGroupLabel>{{ t(section.labelKey) }}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem v-for="item in section.items" :key="item.to">
+                <SidebarMenuButton as-child :is-active="isActive(item.to)" :tooltip="t(item.labelKey)">
+                  <NuxtLink :to="item.to" :aria-current="isActive(item.to) ? 'page' : undefined">
+                    <component :is="item.icon" />
+                    <span>{{ t(item.labelKey) }}</span>
+                  </NuxtLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </nav>
+    </SidebarContent>
+
+    <SidebarRail />
+  </Sidebar>
+</template>
