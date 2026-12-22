@@ -12,6 +12,7 @@ export type StockStatus = 'ok' | 'low' | 'out'
 export type RoleId = 'admin' | 'storeManager' | 'marketing' | 'support'
 export type Granularity = 'day' | 'week' | 'month'
 export type CompareMode = 'previousPeriod' | 'previousYear' | 'none'
-export type Metric = 'revenue' | 'orders' | 'units' | 'aov' | 'grossProfit'
+/** Additive: revenue, orders, units, grossProfit, newCustomers. Ratios: aov (SAR per order), returnRate (0–1). */
+export type Metric = 'revenue' | 'orders' | 'units' | 'aov' | 'grossProfit' | 'newCustomers' | 'returnRate'
 /** ISO 3166-2 code: 'SA-01' Riyadh … 'SA-14' Asir (13 regions; there is no SA-13). */
 export type RegionCode = string

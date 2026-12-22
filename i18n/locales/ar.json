@@ -87,7 +87,9 @@
     "body": "سيتم بناء هذه الصفحة في المرحلة {milestone} من الخطة."
   },
   "common": {
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "cancel": "إلغاء",
+    "apply": "تطبيق"
   },
   "state": {
     "errorTitle": "تعذّر تحميل البيانات",
@@ -116,9 +118,26 @@
       "last7": "آخر 7 أيام",
       "last30": "آخر 30 يوماً",
       "last90": "آخر 90 يوماً",
-      "last365": "آخر 12 شهراً",
       "all": "كل الفترة",
-      "custom": "فترة مخصصة"
+      "custom": "فترة مخصصة",
+      "today": "اليوم",
+      "mtd": "منذ بداية الشهر",
+      "qtd": "منذ بداية الربع",
+      "ytd": "منذ بداية السنة",
+      "last12m": "آخر 12 شهراً"
+    },
+    "global": "الفلاتر العامة",
+    "channels": "القنوات",
+    "regions": "المناطق",
+    "collections": "المجموعات",
+    "reset": "إعادة الضبط",
+    "pickEnd": "اختر تاريخ النهاية",
+    "presetsLabel": "فترات جاهزة",
+    "compare": {
+      "label": "المقارنة",
+      "previousPeriod": "مقارنة بالفترة السابقة",
+      "previousYear": "مقارنة بالسنة السابقة",
+      "none": "بدون مقارنة"
     }
   },
   "orders": {
@@ -175,5 +194,71 @@
       "grossProfit": "إجمالي الربح",
       "timeline": "الشحن والحالة"
     }
+  },
+  "kpi": {
+    "revenue": "الإيرادات",
+    "orders": "الطلبات",
+    "aov": "متوسط قيمة الطلب",
+    "units": "القطع المباعة",
+    "newCustomers": "عملاء جدد",
+    "returnRate": "نسبة المرتجعات",
+    "previous": "مقابل {value}",
+    "noComparison": "لا توجد بيانات للمقارنة",
+    "previousPeriod": "الفترة السابقة",
+    "previousYear": "السنة السابقة",
+    "comparedWith": "التغيّر محسوب مقارنةً بـ{label}.",
+    "grossMargin": "هامش الربح الإجمالي {value}",
+    "trend": {
+      "up": "ارتفاع {value}",
+      "down": "انخفاض {value}",
+      "flat": "بلا تغيير"
+    }
+  },
+  "charts": {
+    "weekOf": "أسبوع {date}"
+  },
+  "overview": {
+    "kpis": "المؤشرات الرئيسية",
+    "revenue": {
+      "title": "الإيرادات عبر الزمن",
+      "current": "الفترة الحالية",
+      "summary": "الإيرادات خلال {range}: {total} ({granularity})"
+    },
+    "granularity": {
+      "label": "التجميع",
+      "auto": "تلقائي",
+      "day": "يومي",
+      "week": "أسبوعي",
+      "month": "شهري"
+    },
+    "channels": {
+      "title": "المبيعات حسب القناة",
+      "description": "حصة كل قناة من الإيرادات",
+      "total": "الإجمالي",
+      "summary": "حصص القنوات: {list}"
+    },
+    "topProducts": {
+      "title": "المنتجات الأعلى مبيعاً",
+      "description": "أعلى 10 منتجات حسب الإيرادات",
+      "product": "المنتج",
+      "units": "القطع",
+      "revenue": "الإيرادات",
+      "change": "التغيّر"
+    },
+    "activity": {
+      "title": "آخر النشاطات",
+      "description": "الطلبات والشحنات وتنبيهات المخزون",
+      "empty": "لا يوجد نشاط بعد"
+    },
+    "empty": {
+      "title": "لا توجد طلبات في هذه الفترة",
+      "body": "جرّب فترة أطول أو أزل بعض الفلاتر."
+    }
+  },
+  "activity": {
+    "orderCreated": "طلب جديد {number} من {city} بقيمة {total}",
+    "orderShipped": "شُحن الطلب {number} إلى {city} عبر {carrier}",
+    "stockLow": "مخزون منخفض: {product} ({variant}) في {warehouse}، المتبقي {count}",
+    "stockOut": "نفد المخزون: {product} ({variant}) في {warehouse}"
   }
 }

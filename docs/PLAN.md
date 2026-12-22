@@ -95,7 +95,7 @@ export type StockStatus    = 'ok' | 'low' | 'out'
 export type RoleId         = 'admin' | 'storeManager' | 'marketing' | 'support'
 export type Granularity    = 'day' | 'week' | 'month'
 export type CompareMode    = 'previousPeriod' | 'previousYear' | 'none'
-export type Metric         = 'revenue' | 'orders' | 'units' | 'aov' | 'grossProfit'
+export type Metric         = 'revenue' | 'orders' | 'units' | 'aov' | 'grossProfit' | 'newCustomers' | 'returnRate'   // last two added in M3 (KPI sparklines)
 export type RegionCode     = string   // ISO 3166-2: 'SA-01' Riyadh … 'SA-14' Asir (13 regions)
 
 // shared/types/filter-spec.ts — ONE spec for every endpoint; endpoints ignore fields that don't apply
@@ -172,7 +172,7 @@ export interface BreakdownDto {
   dimension: BreakdownDimension; metric: Metric; total: number
   rows: { key: string; value: number; share: number; previous: number | null }[]
 }
-export interface TopProductDto { productId: string; name: LocalizedText; collection: CollectionCode; colorHex: string; units: number; revenue: Money; changePct: number | null }
+export interface TopProductDto { productId: string; name: LocalizedText; colorway: LocalizedText /* added in M3 */; collection: CollectionCode; colorHex: string; units: number; revenue: Money; changePct: number | null }
 export interface CouponPerformanceDto {
   code: string; campaign: LocalizedText; discountType: 'percent' | 'fixed'; discountValue: number
   orders: number; revenue: Money; discountTotal: Money; aov: Money
@@ -334,6 +334,21 @@ Changes made during M2:
 - `chart-theme.ts` sets the series order (terracotta, navy, sage, mustard, sand) and swaps navy for a light slate in dark mode. RTL: `rtl: true` on legends/tooltips, mirrored x-axis, tooltip values formatted with `useFormat`.
 
 **Acceptance:** Changing the date range or a channel updates every widget, and the URL is shareable (pasting it into a new tab reproduces the view). Totals agree across widgets (KPI revenue = sum of the series = sum of the channel breakdown) and are checked in a unit test. Skeletons appear during the artificial latency. The White Friday and Ramadan spikes are visible in the 12-month view. Numbers use tabular digits.
+
+**Status (2026-12-22): done, not yet deployed.** All acceptance criteria verified locally and on the production build under `wrangler dev`.
+- Playwright (ar + en, light + dark, desktop + mobile): skeletons show during the latency; presets, custom calendar range, compare mode, granularity and the channel filter update every widget and the URL. The global filters carry over to Orders and back, and survive a reload. A shared link reproduces the same KPIs in a fresh browser. No console errors.
+- 12-month weekly view: the top weeks are White Friday (22 Nov), the last ten nights of Ramadan (8 and 15 Mar) and National Day (20 Sep).
+- Vitest: 74 tests. New: KPI = Σ series = Σ channel breakdown = Σ split series for 4 specs (incl. line-level product filters); KPIs against a brute-force reference over order DTOs; gross margin; compare ranges (previous year keeps the calendar date, 29 Feb → 28 Feb; previous values only inside the data); Sunday weeks, month buckets, Riyadh day boundary; activity cut-off and ordering; date presets.
+- Client JS (production build, gzipped, as downloaded): Overview 288 KB, of which Chart.js is a 65 KB lazy chunk and the entry chunk 134 KB; Orders 233 KB. The range calendar loads only when the picker opens. This is over M6's 250 KB initial-JS target on Overview, so M6 needs a trim (e.g. defer the chart chunk until visible, audit the entry chunk).
+- Not yet measured on the deployed Worker (CPU of the analytics routes).
+
+Changes made during M3:
+- Contract (additive): `Metric` gained `newCustomers` and `returnRate`; `TopProductDto` gained `colorway` (products share names across colourways); `TimeSeriesDto` documents `SeriesSplit` (`channel | paymentMethod | status | region`, region needs analytics.view). Number conventions are documented at the top of `shared/types/dto/analytics.ts`.
+- Revenue definition: VAT-inclusive totals of all orders placed in the range (returns appear as the return rate). With a product filter or dimension: matching lines after a pro-rata discount share, no shipping.
+- With both a collections and a packTypes filter, an order matches only if one line matches both (Orders and analytics agree).
+- KPI cards: 6 cards; gross margin (finance.view) is a line inside the Revenue card instead of a 7th card.
+- `/api/activity` never shows events after the real current time (the build day's data runs to 23:59).
+- The seed stores `warehouseShares` (for days of cover in inventory rows).
 
 ### M4 — Remaining pages
 - **Products & Inventory** (tabs): product grid/table with color swatches, stock status, units sold; product drawer with SKUs and a sales sparkline; inventory table per SKU × warehouse with low/out badges and a "below reorder level" filter; alert summary card.

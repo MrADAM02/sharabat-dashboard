@@ -19,6 +19,7 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
+    "@internationalized/date": "^3.12.4",
     "@lucide/vue": "^1.94.0",
     "@nuxt/fonts": "^1.2.2",
     "@nuxtjs/color-mode": "^4.2.0",
@@ -28,6 +29,7 @@
     "@tanstack/vue-table": "^9.3.3",
     "@vueuse/core": "^15.1.0",
     "@vueuse/nuxt": "^15.1.0",
+    "chart.js": "^4.6.3",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "nuxt": "^4.7.1",
@@ -36,6 +38,7 @@
     "shadcn-nuxt": "^2.9.0",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.48",
+    "vue-chartjs": "^5.3.7",
     "vue-router": "^5.7.6",
     "vue-sonner": "^2.1.0",
     "write-excel-file": "^4.1.21"

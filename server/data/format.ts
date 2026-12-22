@@ -83,6 +83,8 @@ export interface EncodedDataset {
     regions: EncodedRegion[]
     cities: EncodedCity[]
     warehouses: WarehouseDto[]
+    /** Share of demand each warehouse fulfils (same order as `warehouses`), for days-of-cover. */
+    warehouseShares: number[]
     carriers: Record<Channel, string[]>
     coupons: EncodedCoupon[]
     /** Order subtotal (halalas, after discount) from which shipping is free. */

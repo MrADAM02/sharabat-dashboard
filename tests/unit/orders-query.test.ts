@@ -21,8 +21,9 @@ function naive(spec: FilterSpec) {
     if (spec.paymentMethods.length && !spec.paymentMethods.includes(dto.paymentMethod)) continue
     if (spec.cities.length && !spec.cities.includes(dto.city)) continue
     if (spec.regions.length && !spec.regions.includes(dto.regionCode)) continue
-    if (spec.collections.length && !dto.items.some(it => spec.collections.includes(it.collection))) continue
-    if (spec.packTypes.length && !dto.items.some(it => spec.packTypes.includes(it.packType))) continue
+    const lineOk = (it: (typeof dto.items)[number]) =>
+      (!spec.collections.length || spec.collections.includes(it.collection)) && (!spec.packTypes.length || spec.packTypes.includes(it.packType))
+    if (!dto.items.some(lineOk)) continue
     if (spec.coupon && dto.couponCode !== spec.coupon) continue
     if (spec.segments.length && !spec.segments.includes(db.customers[db.orders.customer[i]!]!.segment)) continue
     out.push(i)
@@ -38,6 +39,7 @@ describe('orders query engine', () => {
     ['payment + city', { from: '2026-01-01', to: '2026-06-30', paymentMethods: ['cod'], cities: ['jeddah', 'makkah'] }],
     ['region + collection', { from: '2026-08-01', to: '2026-09-10', regions: ['SA-04'], collections: ['kids'] }],
     ['gift boxes in Ramadan', { from: '2026-02-18', to: '2026-03-19', packTypes: ['giftBox'] }],
+    ['classic 3-packs (one line matches both)', { from: '2026-06-01', to: '2026-09-30', collections: ['classic'], packTypes: ['pack3'] }],
     ['coupon', { from: '2026-11-01', to: '2026-11-30', coupon: 'WHITEFRIDAY26' }],
     ['segment', { segments: ['vip'] }],
     ['unknown city matches nothing', { cities: ['atlantis'] }],

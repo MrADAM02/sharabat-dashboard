@@ -19,6 +19,7 @@ type DateInput = string | number | Date
 const numberFormats = new Map<string, Intl.NumberFormat>()
 const dateFormats = new Map<string, Intl.DateTimeFormat>()
 const relativeFormats = new Map<string, Intl.RelativeTimeFormat>()
+const listFormats = new Map<string, Intl.ListFormat>()
 
 function cached<T>(cache: Map<string, T>, key: string, create: () => T): T {
   let value = cache.get(key)
@@ -86,6 +87,21 @@ export function useFormat() {
     return dateFormat(tag.value, { dateStyle: style }).format(toDate(value))
   }
 
+  /** Calendar date with explicit Intl fields, e.g. { day: 'numeric', month: 'short' } for chart axes. */
+  function dateWith(value: DateInput, options: Intl.DateTimeFormatOptions) {
+    return dateFormat(tag.value, options).format(toDate(value))
+  }
+
+  /** "1–20 Dec 2026" / "1–20 ديسمبر 2026": a date range as one localized string. */
+  function dateRange(from: DateInput, to: DateInput) {
+    return dateFormat(tag.value, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(toDate(from), toDate(to))
+  }
+
+  /** "a, b and c" / "a وb وc". */
+  function list(items: string[], type: 'conjunction' | 'unit' = 'unit') {
+    return cached(listFormats, tag.value + type, () => new Intl.ListFormat(tag.value, { type, style: 'narrow' })).format(items)
+  }
+
   function dateTime(value: DateInput, style: 'short' | 'medium' = 'medium') {
     return dateFormat(tag.value, { dateStyle: style, timeStyle: 'short' }).format(toDate(value))
   }
@@ -105,7 +121,7 @@ export function useFormat() {
     return rtf.format(Math.round(delta), 'year')
   }
 
-  return { locale: tag, money, number, compact, percent, date, dateTime, time, relative }
+  return { locale: tag, money, number, compact, percent, date, dateWith, dateRange, dateTime, time, relative, list }
 }
 
 function toDate(value: DateInput): Date {

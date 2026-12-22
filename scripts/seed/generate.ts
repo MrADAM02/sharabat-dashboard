@@ -326,6 +326,7 @@ export function generate({ anchorDate, seed = DEFAULT_SEED }: GenerateOptions): 
       regions: ref.regions,
       cities: ref.cities.map(({ weight: _w, ...c }) => c),
       warehouses: ref.warehouses.map(({ share: _s, ...w }) => w),
+      warehouseShares: ref.warehouses.map(w => w.share),
       carriers: ref.carriers,
       coupons: calendar.coupons,
       freeShippingFrom: FREE_SHIPPING_FROM,

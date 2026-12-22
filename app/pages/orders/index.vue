@@ -5,7 +5,7 @@ import { toast } from 'vue-sonner'
 import type { OrderListItemDto } from '#shared/types/dto/orders'
 import type { OrderStatus } from '#shared/types/enums'
 import type { FilterSpec } from '#shared/types/filter-spec'
-import { CHANNELS, PAYMENT_METHODS } from '#shared/utils/enum-values'
+import { PAYMENT_METHODS } from '#shared/utils/enum-values'
 import OrderStatusBadge from '~/components/orders/OrderStatusBadge.vue'
 import { ordersApi } from '~/services/api/orders'
 import { DEFAULT_ORDER_SORT } from '#shared/utils/default-sort'
@@ -15,7 +15,7 @@ useHead({ title: () => t('pages.orders.title') })
 
 const route = useRoute()
 const { data: lookups, error: lookupsError, load: loadLookups, label, text } = useLookups()
-const { spec, ctx, update, setPageParam } = useFilterSpec()
+const { spec, update, setPageParam } = useFilterSpec()
 const { money, dateTime, number } = useFormat()
 loadLookups().catch(() => {})
 
@@ -80,7 +80,6 @@ watch(() => spec.value.q, q => (search.value = q ?? ''))
 const applySearch = useDebounceFn((value: string) => update({ q: value.trim() || undefined }), 300)
 
 const options = computed(() => ({
-  channels: CHANNELS.map(c => ({ value: c, label: label('channels', c) })),
   paymentMethods: PAYMENT_METHODS.map(p => ({ value: p, label: label('paymentMethods', p) })),
   cities: (lookups.value?.cities ?? []).map(c => ({ value: c.code, label: text(c.name) })),
   coupons: (lookups.value?.coupons ?? []).map(c => ({ value: c.code, label: c.code, hint: text(c.name) })),
@@ -90,17 +89,17 @@ interface Chip { key: string, text: string, clear: () => void }
 const chips = computed<Chip[]>(() => {
   const s = spec.value
   const out: Chip[] = []
-  const many = (key: 'channels' | 'paymentMethods' | 'cities', list: 'channels' | 'paymentMethods' | 'cities') => {
+  const many = (key: 'paymentMethods' | 'cities', list: 'paymentMethods' | 'cities') => {
     for (const v of s[key]) out.push({ key: `${key}:${v}`, text: label(list, v), clear: () => update({ [key]: s[key].filter(x => x !== v) } as Partial<FilterSpec>) })
   }
-  many('channels', 'channels')
   many('paymentMethods', 'paymentMethods')
   many('cities', 'cities')
   if (s.coupon) out.push({ key: 'coupon', text: s.coupon, clear: () => update({ coupon: undefined }) })
   if (s.q) out.push({ key: 'q', text: `“${s.q}”`, clear: () => update({ q: undefined }) })
   return out
 })
-const clearAll = () => update({ channels: [], paymentMethods: [], cities: [], coupon: undefined, q: undefined, statuses: [] })
+// Page-level filters only; the global ones (range, channels, regions, collections) have their own reset.
+const clearAll = () => update({ paymentMethods: [], cities: [], coupon: undefined, q: undefined, statuses: [] })
 
 // ---- drawer (?order=)
 const orderId = computed(() => (typeof route.query.order === 'string' ? route.query.order : undefined))
@@ -142,6 +141,8 @@ async function exportAs(format: 'csv' | 'xlsx') {
       </template>
     </PageHeader>
 
+    <GlobalFilterBar :compare="false" />
+
     <Card v-if="lookupsError">
       <CardContent>
         <ErrorState :error="lookupsError" @retry="loadLookups().catch(() => {})" />
@@ -169,15 +170,6 @@ async function exportAs(format: 'csv' | 'xlsx') {
                 @update:model-value="v => applySearch(String(v))"
               />
             </div>
-            <RangePresetSelect
-              v-if="lookups"
-              :from="spec.from"
-              :to="spec.to"
-              :today="ctx.today"
-              :first-date="lookups.dataset.firstDate"
-              @change="range => update(range)"
-            />
-            <MultiSelectFilter :label="t('orders.filters.channel')" :options="options.channels" :model-value="spec.channels" @update:model-value="v => update({ channels: v as FilterSpec['channels'] })" />
             <MultiSelectFilter :label="t('orders.filters.payment')" :options="options.paymentMethods" :model-value="spec.paymentMethods" @update:model-value="v => update({ paymentMethods: v as FilterSpec['paymentMethods'] })" />
             <MultiSelectFilter :label="t('orders.filters.city')" :options="options.cities" searchable :model-value="spec.cities" @update:model-value="v => update({ cities: v })" />
             <MultiSelectFilter :label="t('orders.filters.coupon')" :options="options.coupons" searchable single :model-value="spec.coupon ? [spec.coupon] : []" @update:model-value="v => update({ coupon: v[0] })" />

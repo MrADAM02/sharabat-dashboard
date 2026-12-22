@@ -4,6 +4,7 @@ import type {
   Channel, CollectionCode, CompareMode, CustomerSegment, Granularity, Metric, OrderStatus, PackType, PaymentMethod,
   RoleId, SizeCode, StockStatus,
 } from '../types/enums'
+import type { BreakdownDimension, SeriesSplit } from '../types/dto/analytics'
 
 function allOf<T extends string>() {
   return <const A extends readonly T[]>(values: A & ([T] extends [A[number]] ? unknown : 'missing enum value')) => values
@@ -20,7 +21,11 @@ export const STOCK_STATUSES = allOf<StockStatus>()(['ok', 'low', 'out'])
 export const ROLE_IDS = allOf<RoleId>()(['admin', 'storeManager', 'marketing', 'support'])
 export const GRANULARITIES = allOf<Granularity>()(['day', 'week', 'month'])
 export const COMPARE_MODES = allOf<CompareMode>()(['previousPeriod', 'previousYear', 'none'])
-export const METRICS = allOf<Metric>()(['revenue', 'orders', 'units', 'aov', 'grossProfit'])
+export const METRICS = allOf<Metric>()(['revenue', 'orders', 'units', 'aov', 'grossProfit', 'newCustomers', 'returnRate'])
+export const BREAKDOWN_DIMENSIONS = allOf<BreakdownDimension>()(
+  ['channel', 'region', 'city', 'paymentMethod', 'collection', 'packType', 'coupon', 'segment', 'status'],
+)
+export const SERIES_SPLITS = allOf<SeriesSplit>()(['channel', 'paymentMethod', 'status', 'region'])
 
 export function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
   return typeof value === 'string' && (values as readonly string[]).includes(value)

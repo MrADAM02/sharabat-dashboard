@@ -60,6 +60,13 @@ export const FILTER_SPEC_KEYS: readonly string[] = [
   'from', 'to', 'compare', ...ARRAY_KEYS, 'coupon', 'q', 'page', 'pageSize', 'sort', 'granularity',
 ]
 
+/**
+ * The GLOBAL part of FilterSpec: it follows the user from page to page (the filters store carries it
+ * into links that don't set it). Each group is carried as a unit, so a range's from/to stay together.
+ */
+export const GLOBAL_FILTER_GROUPS: readonly (readonly string[])[] = [['from', 'to'], ['compare'], ['channels'], ['regions'], ['collections']]
+export const GLOBAL_FILTER_KEYS: readonly string[] = GLOBAL_FILTER_GROUPS.flat()
+
 const ENUM_ARRAYS: Partial<Record<ArrayKey, readonly string[]>> = {
   channels: CHANNELS,
   collections: COLLECTIONS,

@@ -60,7 +60,7 @@ Before calling work done, run `pnpm lint && pnpm lint:rtl && pnpm typecheck && p
   - Drawers and sheets open from `end`.
 - Direction-dependent icons (chevrons, arrows, "back") get `rtl:rotate-180`, the same convention the shadcn generator uses.
 - Locale persistence: the `sharabat_locale` cookie is read **twice**, by the inline head script in `nuxt.config.ts` (sets `lang`/`dir` before first paint) and by `app/plugins/locale-persist.client.ts` (sets the i18n locale before mount). Keep the two in sync. Browser-language detection is deliberately off so Arabic stays the default.
-- Charts: `rtl: true` on Chart.js legends and tooltips, and the time x-axis is mirrored in RTL (handled in `chart-theme.ts`; don't configure it per chart).
+- Charts: `rtl: true` on Chart.js legends and tooltips, and the time x-axis is mirrored in RTL (handled in `app/lib/chart-theme.ts`; don't configure it per chart). Only y values animate, since points sliding in from the left run against time in RTL.
 
 ## Formatting & time
 - Format **only** through `useFormat()` (Intl): `ar-SA-u-nu-latn-ca-gregory` (Latin digits, Gregorian calendar) and `en-SA`; currency SAR; time zone `Asia/Riyadh`. Never build currency, number or date strings by hand. Bare `ar-SA` would switch to Arabic-Indic digits and the Hijri calendar.
@@ -81,7 +81,7 @@ Use the semantic tokens in `app/assets/css/main.css`; don't scatter hex values t
 | success | fill/icon `#5E8A6C`, text `#4A7056` | | `#5E8A6C` fails AA as small text |
 
 - Terracotta `#C96A4F`, sage `#7A9E86`, mustard `#D9A441` and sand `#B8A994` are **fills, icons and chart colours only**. **Mustard and sand are never text.**
-- Chart series order: terracotta, navy, sage, mustard, sand. In dark mode, navy is replaced by a light slate (`#9DB0C8`). Take colours from `chart-theme.ts`.
+- Chart series order: terracotta, navy, sage, mustard, sand. In dark mode, navy is replaced by a light slate (`#9DB0C8`). Take colours from `app/lib/chart-theme.ts` (in `app/lib`, not `components/`, because Nuxt registers `.ts` files under `components/` as components). Chart.js components register only the parts they use and are used through the `Lazy` prefix (`<LazyTrendLineChart>`), so Chart.js stays out of the entry bundle. KPI sparklines are plain SVG (`<Sparkline>`).
 - Fonts: `Outfit, "IBM Plex Sans Arabic", system-ui` in a single stack. Outfit has no Arabic glyphs, so Arabic falls through to Plex automatically. Don't switch fonts per locale. Two settings in `nuxt.config.ts` keep this working; **don't remove either**:
   - `fallbacks: []` on Outfit. Otherwise @nuxt/fonts inserts local "Outfit Fallback: Segoe UI/Arial" faces, which have Arabic glyphs, so Arabic renders in Segoe UI.
   - `global: true` on IBM Plex Sans Arabic. @nuxt/fonts only resolves the *first* family of a `font-family` declaration, so without it Plex gets no `@font-face` at all.
@@ -97,6 +97,13 @@ Use the semantic tokens in `app/assets/css/main.css`; don't scatter hex values t
 - Artificial latency (`server/middleware/02.latency.ts`, 150–450 ms) is wall-clock only; `NUXT_MOCK_LATENCY_MAX=0` turns it off.
 - **workerd is 3–10× slower than a Node micro-benchmark**, so measure on the deployed Worker: `wrangler tail sharabat-admin --format json` reports `cpuTime` per request. Baseline per request is ~2 ms. Avoid per-request big strings and JS comparators over the full window: exports copy pre-encoded UTF-8 bytes (`server/utils/order-json.ts`, built through `redact()`), and sorts pack keys into one `Float64Array` sort. Prefer typed-array loops over objects in aggregations.
 
+## Analytics numbers
+- `server/utils/analytics.ts` runs every widget through one accumulator, so KPI, series and breakdown totals agree. A unit test checks KPI = Σ series = Σ channels for several specs. Add new widgets on top of it, not with a separate loop.
+- Revenue is the VAT-inclusive total of every order placed in the range; returns show up in `returnRate`. A collections/packTypes filter or a product dimension switches to line level: matching lines after a pro-rata share of the order discount, without shipping.
+- `share` and rate values are ratios (0–1); `…Pct` fields are percentages (12.5 = +12.5 %). A comparison is reported only when the whole compare range lies inside the dataset; otherwise `previous`/`changePct` are null and series omit `previous`.
+- Granularity defaults to `shared/utils/granularity.ts` (day ≤ 92 days, week ≤ 400, then month), shared with the client.
+- Endpoint-specific params (`metric`, `by`, `splitBy`, `limit`) go through `server/utils/query-params.ts` (400 on bad values); FilterSpec still only through `getFilterSpec`.
+
 ## Real-time
 - `useRealtime()` sits on a `RealtimeTransport` interface (`app/realtime/transport.ts`). Today that's the simulator; later SignalR. Event names (`order.created`, `order.shipped`, `stock.low`) and payloads (`shared/types/realtime.ts`) must match the future hub. Pages only use `useRealtime()`, never a transport directly.
 - Toasts and feed items respect permissions (e.g. `stock.low` needs `inventory.read`). Respect `prefers-reduced-motion` for animated KPIs.
@@ -110,6 +117,7 @@ Use the semantic tokens in `app/assets/css/main.css`; don't scatter hex values t
 - Components are auto-imported **by file name without a folder prefix** (`components/layout/AppSidebar.vue` → `<AppSidebar>`), so file names must be unique across folders. `components/ui/` is registered by shadcn-nuxt with no prefix (`<Button>`, `<Sidebar>`). Don't create app components whose names clash with shadcn ones.
 - Navigation lives in `app/lib/navigation.ts`, with the required permission next to each item.
 - Pinia stores: `filters` (global FilterSpec ↔ URL via `useFilterSync()`), `auth` (session + permissions), `realtime`, `ui`. Filter state that should survive a reload belongs in the URL query, not in local state.
+- Global filters (`GLOBAL_FILTER_GROUPS` in `filter-spec-query.ts`: range, compare, channels, regions, collections) are still URL query keys. The `filters` store remembers the current page's global keys, and `useFilterSync()` (installed by `plugins/filter-sync.client.ts`) adds them to any navigation whose target doesn't set that group. So a sidebar link to `/orders` keeps the Overview's range. Pages render `<GlobalFilterBar>` (`:compare="false"` where comparison means nothing) and keep page-level filters (status, payment, city, coupon, search) of their own.
 - Every data view has loading (skeleton), empty and error (retry) states (`<DataTable>`, `<EmptyState>`, `<ErrorState>`).
-- Data loading: services in `app/services/api/*` + `useApiQuery()` (keeps previous data, aborts stale requests). Reference data via `useLookups()` (`label(list, code)`, `text(localized)`). Until M3, list pages read and write their FilterSpec with `useFilterSpec()` (URL is the source of truth; page-owned keys like `?order=` go through `setPageParam`). Server tables use `useServerTable()` + `<DataTable>` (TanStack Table v9, manual sorting/paging).
+- Data loading: services in `app/services/api/*` + `useApiQuery()` (keeps previous data, aborts stale requests). Reference data via `useLookups()` (`label(list, code)`, `text(localized)`). Pages read and write FilterSpec with `useFilterSpec()` (URL is the source of truth; page-owned keys like `?order=` go through `setPageParam`). Server tables use `useServerTable()` + `<DataTable>` (TanStack Table v9, manual sorting/paging).
 - Tests: query engine, FilterSpec round-trip, redaction, Riyadh bucketing and cross-widget totals get Vitest unit tests in `tests/unit/`. When fixing a bug in any of them, add a test that reproduces it.

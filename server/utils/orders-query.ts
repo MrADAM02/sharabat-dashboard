@@ -84,12 +84,23 @@ export function filterOrders(db: Db, spec: FilterSpec, options: OrderFilterOptio
     if (cities && !cities[o.city[i]!]) continue
     if (collectionMask && !(o.collectionMask[i]! & collectionMask)) continue
     if (packMask && !(o.packMask[i]! & packMask)) continue
+    // Both product filters: one line must match both (a classic single + a sports 3-pack is no classic 3-pack).
+    if (collectionMask && packMask && !hasLine(db, i, collectionMask, packMask)) continue
     if (coupon !== undefined && o.coupon[i] !== coupon) continue
     if (segmentOf && !segments![segmentOf[o.customer[i]!]!]) continue
     if (search && !matchesSearch(db, i, search)) continue
     out[count++] = i
   }
   return out.subarray(0, count)
+}
+
+function hasLine(db: Db, i: number, collectionMask: number, packMask: number): boolean {
+  const o = db.orders
+  for (let l = o.itemStart[i]!; l < o.itemStart[i + 1]!; l++) {
+    const sku = db.skus[o.itemSku[l]!]!
+    if (sku.collectionBit & collectionMask && sku.packBit & packMask) return true
+  }
+  return false
 }
 
 interface Search { text: string, number: number | null }

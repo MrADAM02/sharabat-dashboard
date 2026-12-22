@@ -79,6 +79,8 @@ export interface OrdersTable {
   grossProfit: Int32Array
   collectionMask: Uint8Array
   packMask: Uint8Array
+  /** 1 if this is the customer's first order (new-customer counts). */
+  firstOrder: Uint8Array
 }
 
 export interface Db {
@@ -151,6 +153,7 @@ export function hydrate(data: EncodedDataset): Db {
     grossProfit: new Int32Array(n),
     collectionMask: new Uint8Array(n),
     packMask: new Uint8Array(n),
+    firstOrder: new Uint8Array(n),
   }
   const cityOf = data.customers.map(c => c[2])
   let seconds = 0
@@ -200,7 +203,10 @@ export function hydrate(data: EncodedDataset): Db {
   const stats = data.customers.map(() => ({ count: 0, first: 0, last: 0, ltv: 0, coll: new Array<number>(COLLECTIONS.length).fill(0) }))
   for (let i = 0; i < n; i++) {
     const s = stats[o.customer[i]!]!
-    if (s.count === 0) s.first = o.createdMs[i]!
+    if (s.count === 0) {
+      s.first = o.createdMs[i]!
+      o.firstOrder[i] = 1
+    }
     s.count++
     s.last = o.createdMs[i]!
     if (o.status[i] !== returned) s.ltv += o.total[i]!

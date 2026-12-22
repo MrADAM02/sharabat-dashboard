@@ -59,7 +59,7 @@ function digits(r: () => number, count: number): string {
 }
 
 /** Carrier and tracking number, derived from the order number so they are stable. */
-function shipment(carriers: Record<Channel, string[]>, channel: Channel, number: number): { carrier: string, trackingNumber: string } {
+export function shipment(carriers: Record<Channel, string[]>, channel: Channel, number: number): { carrier: string, trackingNumber: string } {
   const r = mulberry32(number * 7919)
   const options = carriers[channel]
   const carrier = options[Math.floor(r() * options.length)]!
