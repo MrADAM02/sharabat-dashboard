@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FilterSpec } from '#shared/types/filter-spec'
+import type { FilterSpec, SortSpec } from '#shared/types/filter-spec'
 import { defaultFilterSpec } from '#shared/utils/filter-spec-query'
 import { dayToIsoDate, riyadhDay } from '#shared/utils/riyadh-time'
 import { toOrderDetail, toOrderListItem } from '../../server/utils/order-dto'
@@ -75,6 +75,29 @@ describe('orders query engine', () => {
       const b = db.orders.total[sorted[k]!]!
       expect(a > b || (a === b && sorted[k - 1]! > sorted[k]!)).toBe(true)
     }
+  })
+
+  it.each([
+    [[{ field: 'customerName', dir: 'asc' }, { field: 'total', dir: 'desc' }]],
+    [[{ field: 'status', dir: 'desc' }, { field: 'city', dir: 'asc' }]],
+    [[{ field: 'channel', dir: 'asc' }, { field: 'itemCount', dir: 'desc' }, { field: 'createdAt', dir: 'asc' }]],
+    [[{ field: 'city', dir: 'desc' }]],
+  ] as SortSpec[][][])('multi-key sort %j matches a reference comparator', (sort) => {
+    const { db } = fixture()
+    const idx = filterOrders(db, base({ from: '2026-01-01', to: '2026-12-20' }))
+    const value = (field: string, i: number): number => {
+      const o = db.orders
+      return field === 'total' ? o.total[i]! : field === 'itemCount' ? o.units[i]! : field === 'status' ? o.status[i]!
+        : field === 'channel' ? o.channel[i]! : field === 'city' ? o.city[i]! : field === 'customerName' ? o.nameRank[i]! : i
+    }
+    const expected = Array.from(idx).sort((a, b) => {
+      for (const s of sort) {
+        const d = value(s.field, a) - value(s.field, b)
+        if (d) return s.dir === 'asc' ? d : -d
+      }
+      return b - a
+    })
+    expect(Array.from(sortOrders(db, idx, sort))).toEqual(expected)
   })
 
   it('defaults to newest first and supports ascending time', () => {

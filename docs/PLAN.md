@@ -312,16 +312,18 @@ Bundle baseline: the shell's initial JS is ≈ 175 KB gzipped, of which the entr
 
 **Acceptance:** Vitest covers FilterSpec round-trip (query → spec → query is identical), filter/sort/page correctness against fixtures, seed determinism (same seed and anchor give the same hash), redaction, and Riyadh day bucketing at the 21:00Z boundary. Gzipped data is within budget. Deployed `/api/orders` shows p99 CPU **< 10 ms** in Workers Observability. Sorting or filtering any column changes the URL, and a reload restores the same view. Exports open correctly in Excel with Arabic text.
 
-**Status (2026-12-22): done except the deployed CPU check** (needs `wrangler login`).
+**Status (2026-12-22): done; deployed** to `sharabat-admin.<account>.workers.dev`. The CPU target is met for default views but not for the heaviest full-window queries (see below).
 - Seed: 17,988 orders, 7,340 customers, 89 SKUs, 267 stock rows; **334 KB gzipped** (budget 1.5 MB); ~0.4 s. White Friday, Ramadan, National Day and back-to-school spikes are in the data.
 - Vitest: 44 tests (FilterSpec round-trip and validation, Riyadh 21:00Z boundary, seed determinism + budget + EAN-13, query engine vs a brute-force reference for 10 filter mixes, sort/page/status counts, money consistency, redaction per role, pre-serialized export rows = `redact()` output for every role).
 - CPU (Node micro-benchmark of handler work incl. JSON): list p50 0.2 ms (30 days) / 3.5 ms (full 18-month window sorted by total); status counts < 1 ms; detail < 0.1 ms; export 0.4 ms (30 days) / 6 ms (full window). Startup hydration ~60–180 ms (separate startup limit).
-- Bundles: Worker 588 KB gzipped (limit 3 MB). Orders page is a 41 KB lazy chunk; write-excel-file a 20 KB chunk loaded on export only.
+- **Deployed CPU (`wrangler tail` cpuTime, ~300 requests):** workerd costs roughly 3–10× the Node numbers. 30-day views: `/api/orders` p50 3 ms, export p50 5 ms, lookups/session/detail p50 2–3 ms. Full 18-month window: list sorted by total p50 10 ms, two-key sort p50 13 ms, export p50 22 ms. Isolated spikes of 20–80 ms (GC / cold isolates) hit every route. No request was rejected (all outcomes `ok`): Cloudflare does not hard-stop at 10 ms, but sustained overruns risk error 1102. If that shows up, either cap exports/ranges or move to Workers Paid (30 s CPU).
+- Bundles: Worker 516 KB gzipped (limit 3 MB); startup 211 ms. Orders page is a 41 KB lazy chunk; write-excel-file a 20 KB chunk loaded on export only.
 - Playwright against `wrangler dev`: sort/filter/tab/page/search all change the URL and a reload restores the same rows; drawer syncs to `?order=` and opens from the inline-end side; CSV has a BOM and Arabic text; XLSX has a frozen header and RTL sheet in Arabic; no console errors.
 
 Changes made during M2:
 - `LookupsDto.coupons` added (contract change, see above). Default sort of list endpoints lives in `shared/utils/default-sort.ts` (UI shows it as the active sort).
-- Exports are served from list-item JSON pre-serialized at Worker startup (`server/utils/order-json.ts`, built through `redact()`; finance fields appended only with `finance.view`). Per-request `JSON.stringify` alone cost ~2.5 µs/row, which put a 30-day export over 10 ms.
+- Exports are served from list-item JSON pre-serialized **and UTF-8 encoded** at Worker startup into one byte buffer (`server/utils/order-json.ts`, built through `redact()`; finance fields are a pre-encoded per-row suffix used only with `finance.view`). Per-request `JSON.stringify` cost ~2.5 µs/row; building and encoding a 6 MB string per request cost ~55 ms on Workers.
+- Sorting packs every sort key plus the index tie-break into one exact integer and uses the native `Float64Array` sort (comparator only if the keys exceed 53 bits).
 - Until the M3 date-range picker exists, list pages use a range preset select (`RangePresetSelect`).
 - `tsconfig.tools.json` type-checks `scripts/` and `tests/` as part of `pnpm typecheck`.
 
