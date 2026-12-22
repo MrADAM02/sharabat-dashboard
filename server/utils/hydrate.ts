@@ -3,7 +3,7 @@
 // instance is `db` in ./db.ts.
 import type { LookupsDto } from '#shared/types/dto/lookups'
 import type { Channel, CollectionCode, CustomerSegment, OrderStatus, PackType, PaymentMethod, SizeCode } from '#shared/types/enums'
-import { CHANNELS, COLLECTIONS, CUSTOMER_SEGMENTS, ORDER_STATUSES, PACK_TYPES, PAYMENT_METHODS } from '#shared/utils/enum-values'
+import { CHANNELS, COLLECTIONS, CUSTOMER_SEGMENTS, ORDER_STATUSES, PACK_TYPES, PAYMENT_METHODS, VIP_MIN_LTV_SAR, VIP_MIN_ORDERS } from '#shared/utils/enum-values'
 import { riyadhDay, toIsoDateTime } from '#shared/utils/riyadh-time'
 import type { EncodedCoupon, EncodedDataset, EncodedProduct } from '../data/format'
 import { ORDER_NUMBER_BASE } from '../data/format'
@@ -67,6 +67,16 @@ export interface OrdersTable {
   itemStart: Int32Array
   itemSku: Uint16Array
   itemQty: Uint8Array
+  /**
+   * Per line, precomputed so aggregations are pure typed-array loops (halalas): revenue after a
+   * pro-rata share of the order discount (no shipping), the same ex VAT, and gross profit.
+   */
+  lineRevenue: Int32Array
+  lineNet: Int32Array
+  lineProfit: Int32Array
+  lineProduct: Uint16Array
+  lineCollectionBit: Uint8Array
+  linePackBit: Uint8Array
   units: Uint16Array
   /** Customer name rank of each order, for sorting by customer. */
   nameRank: Int32Array
@@ -98,7 +108,7 @@ export interface Db {
   couponIndex: Map<string, number>
 }
 
-export const SEGMENT_VIP_LTV = 150_000 // halalas (1,500 SAR)
+export const SEGMENT_VIP_LTV = VIP_MIN_LTV_SAR * 100 // halalas
 
 export function orderNumber(index: number): number {
   return ORDER_NUMBER_BASE + index
@@ -142,6 +152,12 @@ export function hydrate(data: EncodedDataset): Db {
     itemStart: new Int32Array(n + 1),
     itemSku: Uint16Array.from(enc.itemSku),
     itemQty: Uint8Array.from(enc.itemQty),
+    lineRevenue: new Int32Array(enc.itemSku.length),
+    lineNet: new Int32Array(enc.itemSku.length),
+    lineProfit: new Int32Array(enc.itemSku.length),
+    lineProduct: new Uint16Array(enc.itemSku.length),
+    lineCollectionBit: new Uint8Array(enc.itemSku.length),
+    linePackBit: new Uint8Array(enc.itemSku.length),
     units: new Uint16Array(n),
     nameRank: new Int32Array(n),
     subtotal: new Int32Array(n),
@@ -195,6 +211,18 @@ export function hydrate(data: EncodedDataset): Db {
     o.units[i] = units
     o.collectionMask[i] = cmask
     o.packMask[i] = pmask
+    for (let l = o.itemStart[i]!; l < line; l++) {
+      const sku = skus[o.itemSku[l]!]!
+      const qty = o.itemQty[l]!
+      const revenue = a.subtotal > 0 ? Math.round((sku.price * qty * goods) / a.subtotal) : 0
+      const net = revenue - vatIncluded(revenue)
+      o.lineRevenue[l] = revenue
+      o.lineNet[l] = net
+      o.lineProfit[l] = net - sku.cost * qty
+      o.lineProduct[l] = sku.product
+      o.lineCollectionBit[l] = sku.collectionBit
+      o.linePackBit[l] = sku.packBit
+    }
   }
   o.itemStart[n] = line
 
@@ -217,7 +245,7 @@ export function hydrate(data: EncodedDataset): Db {
   }
   const customers: Customer[] = data.customers.map(([name, phone, city, district, addressLine, email, channel], index) => {
     const s = stats[index]!
-    const segment: CustomerSegment = s.count >= 5 || s.ltv > SEGMENT_VIP_LTV ? 'vip' : s.count >= 2 ? 'returning' : 'new'
+    const segment: CustomerSegment = s.count >= VIP_MIN_ORDERS || s.ltv > SEGMENT_VIP_LTV ? 'vip' : s.count >= 2 ? 'returning' : 'new'
     const fav = s.coll.indexOf(Math.max(...s.coll))
     return {
       index,

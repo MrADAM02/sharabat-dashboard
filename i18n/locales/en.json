@@ -260,5 +260,224 @@
     "orderShipped": "{number} shipped to {city} via {carrier}",
     "stockLow": "Low stock: {product} ({variant}) at {warehouse}, {count} left",
     "stockOut": "Out of stock: {product} ({variant}) at {warehouse}"
+  },
+  "stockStatus": {
+    "ok": "In stock",
+    "low": "Low stock",
+    "out": "Out of stock"
+  },
+  "segments": {
+    "new": "New",
+    "returning": "Returning",
+    "vip": "VIP"
+  },
+  "products": {
+    "tabs": {
+      "products": "Products",
+      "inventory": "Inventory"
+    },
+    "searchPlaceholder": "Search products or colourways",
+    "filters": {
+      "pack": "Pack",
+      "stock": "Stock"
+    },
+    "columns": {
+      "product": "Product",
+      "collection": "Collection",
+      "priceFrom": "Price from",
+      "onHand": "On hand",
+      "stock": "Stock",
+      "unitsSold": "Units sold",
+      "revenue": "Revenue",
+      "margin": "Gross margin"
+    },
+    "empty": {
+      "title": "No products match",
+      "body": "Try another search or remove some filters."
+    },
+    "detail": {
+      "loading": "Loading product…",
+      "sales": "Revenue over time",
+      "noSales": "No sales in this range.",
+      "skus": "SKUs ({count})",
+      "variant": "Size · pack",
+      "price": "Price",
+      "cost": "Cost"
+    }
+  },
+  "inventory": {
+    "searchPlaceholder": "Search SKU or product",
+    "filters": {
+      "warehouse": "Warehouse",
+      "belowReorder": "Below reorder level"
+    },
+    "columns": {
+      "sku": "SKU",
+      "product": "Product",
+      "warehouse": "Warehouse",
+      "onHand": "On hand",
+      "reserved": "Reserved",
+      "available": "Available",
+      "reorderLevel": "Reorder level",
+      "daysOfCover": "Days of cover",
+      "status": "Status",
+      "value": "Stock value"
+    },
+    "empty": {
+      "title": "No stock rows match",
+      "body": "Try another search or remove some filters."
+    },
+    "alerts": {
+      "title": "Stock alerts",
+      "description": "SKUs at or below their reorder level, per warehouse",
+      "out": "Out of stock",
+      "low": "Low stock",
+      "mostUrgent": "Most urgent",
+      "none": "Nothing needs restocking.",
+      "showBelow": "Show only these",
+      "showAll": "Show all stock"
+    }
+  },
+  "customers": {
+    "segmentsTitle": "Customer segments",
+    "segmentCard": {
+      "filter": "Show only {segment} customers in the table",
+      "rule": {
+        "new": "1 order",
+        "returning": "{from}–{to} orders",
+        "vip": "{orders}+ orders or LTV over {amount}"
+      },
+      "avgLtv": "Average lifetime value",
+      "revenue": "Revenue in range"
+    },
+    "cities": {
+      "title": "Top cities",
+      "description": "Revenue by customer city"
+    },
+    "cohorts": {
+      "title": "Cohort retention",
+      "description": "Share of each first-order month that ordered again in later months",
+      "cohort": "Cohort",
+      "size": "Customers",
+      "month": "M{n}"
+    },
+    "searchPlaceholder": "Search by name or customer ID",
+    "filters": {
+      "segment": "Segment"
+    },
+    "tableLabel": "Customers",
+    "columns": {
+      "name": "Customer",
+      "city": "City",
+      "segment": "Segment",
+      "channel": "Preferred channel",
+      "orders": "Orders",
+      "ltv": "Lifetime value",
+      "firstOrder": "First order",
+      "lastOrder": "Last order"
+    },
+    "empty": {
+      "title": "No customers match",
+      "body": "Only customers with an order in the selected range are listed."
+    },
+    "detail": {
+      "loading": "Loading customer…",
+      "since": "Customer since {date}",
+      "contact": "Contact",
+      "favourite": "Favourite collection",
+      "recentOrders": "Recent orders"
+    }
+  },
+  "analytics": {
+    "metrics": {
+      "revenue": "Revenue",
+      "orders": "Orders",
+      "units": "Units"
+    },
+    "map": {
+      "title": "Sales by region",
+      "metric": "Metric",
+      "summary": "{metric} by region: {list}",
+      "failed": "The map couldn’t be loaded. The figures are listed alongside."
+    },
+    "channelTrend": {
+      "title": "Channel trend",
+      "description": "Revenue per channel over time",
+      "summary": "Revenue per channel for {range} ({granularity})"
+    },
+    "packMix": {
+      "title": "Pack mix",
+      "description": "Revenue share by pack type",
+      "summary": "Pack shares: {list}"
+    },
+    "paymentMix": {
+      "title": "Payment mix",
+      "description": "Revenue share by payment method",
+      "summary": "Payment method shares: {list}"
+    },
+    "coupons": {
+      "title": "Coupons & campaigns",
+      "description": "Orders that used a coupon in this range",
+      "columns": {
+        "code": "Coupon",
+        "discount": "Discount",
+        "orders": "Orders",
+        "revenue": "Revenue",
+        "discountTotal": "Discount given",
+        "aov": "Average order"
+      },
+      "empty": {
+        "title": "No coupon orders",
+        "body": "No order in this range used a coupon."
+      }
+    }
+  },
+  "users": {
+    "list": {
+      "title": "Team",
+      "count": "Team members: {n}",
+      "empty": "No team members yet"
+    },
+    "columns": {
+      "name": "Name",
+      "role": "Role",
+      "status": "Status",
+      "lastActive": "Last active"
+    },
+    "status": {
+      "active": "Active",
+      "invited": "Invited",
+      "disabled": "Disabled"
+    },
+    "matrix": {
+      "title": "Roles & permissions",
+      "description": "What each role can see and do",
+      "permission": "Permission",
+      "cell": "{permission} for {role}",
+      "reset": "Reset changes",
+      "localNote": "Edits here are kept in this browser tab only, to show how the matrix works. The demo API stays stateless and keeps enforcing the built-in roles.",
+      "changes": "Unsaved changes: {n}"
+    }
+  },
+  "settings": {
+    "appearance": {
+      "title": "Appearance",
+      "description": "Saved in this browser"
+    },
+    "density": {
+      "label": "Table density",
+      "comfortable": "Comfortable",
+      "compact": "Compact",
+      "hint": "Compact rows fit more data on screen."
+    },
+    "dataset": {
+      "title": "Demo dataset",
+      "description": "Generated data served by the mock API",
+      "window": "Date range",
+      "anchor": "Anchor date",
+      "generatedAt": "Generated at",
+      "seed": "Seed",
+      "note": "The data is regenerated at each build with a fixed seed, so the same anchor date always gives the same numbers."
+    }
   }
 }

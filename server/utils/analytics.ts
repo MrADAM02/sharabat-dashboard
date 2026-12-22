@@ -6,15 +6,16 @@
 // - line-level (a collections/packTypes filter, or a product dimension such as collection): matching
 //   lines only, each after a pro-rata share of the order discount, without shipping.
 // Money is accumulated in halalas and converted to SAR at the end.
-import type { DateRange, BreakdownDimension, BreakdownDto, KpiSummaryDto, KpiValue, SeriesPoint, SeriesSplit, TimeSeriesDto, TopProductDto } from '#shared/types/dto/analytics'
+import type { CouponPerformanceDto, DateRange, BreakdownDimension, BreakdownDto, KpiSummaryDto, KpiValue, SeriesPoint, SeriesSplit, TimeSeriesDto, TopProductDto } from '#shared/types/dto/analytics'
 import type { CompareMode, Granularity, Metric } from '#shared/types/enums'
 import type { FilterSpec } from '#shared/types/filter-spec'
-import type { IsoDate } from '#shared/types/common'
+import type { IsoDate, Money, PagedResult } from '#shared/types/common'
 import { CHANNELS, COLLECTIONS, CUSTOMER_SEGMENTS, ORDER_STATUSES, PACK_TYPES, PAYMENT_METHODS } from '#shared/utils/enum-values'
+import { DEFAULT_COUPON_SORT } from '#shared/utils/default-sort'
 import { autoGranularity } from '#shared/utils/granularity'
-import { halalasToSar, vatIncluded } from '#shared/utils/money'
+import { halalasToSar } from '#shared/utils/money'
 import { dayToIsoDate, daysInRange, isoDateToDay, monthStartDay, weekStartDay, addDays } from '#shared/utils/riyadh-time'
-import type { Db, Sku } from './hydrate'
+import type { Db } from './hydrate'
 import { filterOrders } from './orders-query'
 
 const RETURNED = ORDER_STATUSES.indexOf('returned')
@@ -74,17 +75,20 @@ function bucketsOf(range: DateRange, granularity: Granularity): Buckets {
 
 // ---------------------------------------------------------------- accumulation
 
-interface ProductFilter { collections: number, packs: number }
+interface ProductFilter { collections: number, packs: number, /** Product index, or −1. */ product: number }
 
-function productFilterOf(spec: FilterSpec): ProductFilter | null {
-  if (!spec.collections.length && !spec.packTypes.length) return null
+function productFilterOf(spec: FilterSpec, product = -1): ProductFilter | null {
+  if (!spec.collections.length && !spec.packTypes.length && product < 0) return null
   const mask = (all: readonly string[], selected: readonly string[]) =>
     selected.reduce((m, v) => (all.includes(v) ? m | (1 << all.indexOf(v)) : m), 0)
-  return { collections: mask(COLLECTIONS, spec.collections), packs: mask(PACK_TYPES, spec.packTypes) }
+  return { collections: mask(COLLECTIONS, spec.collections), packs: mask(PACK_TYPES, spec.packTypes), product }
 }
 
-function lineMatches(sku: Sku, pf: ProductFilter | null): boolean {
-  return !pf || ((!pf.collections || (sku.collectionBit & pf.collections) !== 0) && (!pf.packs || (sku.packBit & pf.packs) !== 0))
+function lineMatches(db: Db, l: number, pf: ProductFilter | null): boolean {
+  const o = db.orders
+  return !pf || ((!pf.collections || (o.lineCollectionBit[l]! & pf.collections) !== 0)
+    && (!pf.packs || (o.linePackBit[l]! & pf.packs) !== 0)
+    && (pf.product < 0 || o.lineProduct[l] === pf.product))
 }
 
 /** Per-key sums. Money in halalas. */
@@ -114,7 +118,7 @@ function newAccs(size: number): Accs {
 /**
  * Sums the measures of the given orders into `size` buckets.
  * - `orderKey(i)` picks the bucket of a whole order (−1 skips it); or
- * - `lineKey(sku)` picks the bucket of each line (an order counts once per bucket it touches).
+ * - `lineKey(l)` picks the bucket of each line l (an order counts once per bucket it touches).
  * Lines are valued (line-level) when there is a product filter or a `lineKey`.
  */
 function accumulate(
@@ -123,7 +127,7 @@ function accumulate(
   pf: ProductFilter | null,
   size: number,
   orderKey: ((i: number) => number) | null,
-  lineKey: ((sku: Sku) => number) | null = null,
+  lineKey: ((l: number) => number) | null = null,
 ): Accs {
   const a = newAccs(size)
   const o = db.orders
@@ -145,22 +149,19 @@ function accumulate(
       a.returned[b]! += returned
       continue
     }
-    const subtotal = o.subtotal[i]!
-    const goods = subtotal - o.discount[i]!
     let revenue = 0
     let units = 0
     let profit = 0
     let net = 0
     let matched = false
     for (let l = o.itemStart[i]!; l < o.itemStart[i + 1]!; l++) {
-      const sku = db.skus[o.itemSku[l]!]!
-      if (!lineMatches(sku, pf)) continue
+      if (!lineMatches(db, l, pf)) continue
       const qty = o.itemQty[l]!
-      const lineRevenue = subtotal > 0 ? Math.round((sku.price * qty * goods) / subtotal) : 0
-      const lineNet = lineRevenue - vatIncluded(lineRevenue)
-      const lineProfit = lineNet - sku.cost * qty
+      const lineRevenue = o.lineRevenue[l]!
+      const lineNet = o.lineNet[l]!
+      const lineProfit = o.lineProfit[l]!
       if (lineKey) {
-        const b = lineKey(sku)
+        const b = lineKey(l)
         a.revenue[b]! += lineRevenue
         a.units[b]! += qty
         a.profit[b]! += lineProfit
@@ -292,7 +293,7 @@ export function timeSeries(db: Db, spec: FilterSpec, metric: Metric, splitBy?: S
 interface Dimension {
   keys: string[]
   order?: (i: number) => number
-  line?: (sku: Sku) => number
+  line?: (l: number) => number
 }
 
 function dimensionOf(db: Db, by: BreakdownDimension): Dimension {
@@ -309,8 +310,8 @@ function dimensionOf(db: Db, by: BreakdownDimension): Dimension {
       const seg = db.customers.map(c => CUSTOMER_SEGMENTS.indexOf(c.segment))
       return { keys: [...CUSTOMER_SEGMENTS], order: i => seg[o.customer[i]!]! }
     }
-    case 'collection': return { keys: [...COLLECTIONS], line: sku => 31 - Math.clz32(sku.collectionBit) }
-    case 'packType': return { keys: [...PACK_TYPES], line: sku => 31 - Math.clz32(sku.packBit) }
+    case 'collection': return { keys: [...COLLECTIONS], line: l => 31 - Math.clz32(o.lineCollectionBit[l]!) }
+    case 'packType': return { keys: [...PACK_TYPES], line: l => 31 - Math.clz32(o.linePackBit[l]!) }
   }
 }
 
@@ -355,7 +356,7 @@ export function breakdown(db: Db, spec: FilterSpec, by: BreakdownDimension, metr
 export function topProducts(db: Db, spec: FilterSpec, limit: number): TopProductDto[] {
   const pf = productFilterOf(spec)
   const size = db.products.length
-  const product = (sku: Sku) => sku.product
+  const product = (l: number) => db.orders.lineProduct[l]!
   const cur = accumulate(db, filterOrders(db, spec), pf, size, null, product)
   const cmp = usableCompare(db, spec)
   const prev = cmp ? accumulate(db, filterOrders(db, inRange(spec, cmp)), pf, size, null, product) : null
@@ -374,4 +375,68 @@ export function topProducts(db: Db, spec: FilterSpec, limit: number): TopProduct
       revenue: halalasToSar(cur.revenue[k]!),
       changePct: prev ? changePct(cur.revenue[k]!, prev.revenue[k]!) : null,
     }))
+}
+
+/** Units and revenue (halalas, line level) per product index over the spec. */
+export function salesByProduct(db: Db, spec: FilterSpec): { units: Float64Array, revenue: Float64Array } {
+  const a = accumulate(db, filterOrders(db, spec), productFilterOf(spec), db.products.length, null, l => db.orders.lineProduct[l]!)
+  return { units: a.units, revenue: a.revenue }
+}
+
+/** One product's revenue (SAR, line level) per bucket over the spec's range, and its totals. */
+export function productSeries(db: Db, spec: FilterSpec, product: number): { granularity: Granularity, points: SeriesPoint[], units: number, revenue: Money } {
+  const granularity = spec.granularity ?? autoGranularity(spec)
+  const bk = bucketsOf(spec, granularity)
+  const o = db.orders
+  const a = accumulate(db, filterOrders(db, spec), productFilterOf(spec, product), bk.starts.length, i => bk.ofDay[o.day[i]! - bk.fromDay]!)
+  let units = 0
+  let revenue = 0
+  for (let b = 0; b < bk.starts.length; b++) {
+    units += a.units[b]!
+    revenue += a.revenue[b]!
+  }
+  return { granularity, units, revenue: halalasToSar(revenue), points: bk.starts.map((day, b) => ({ bucket: dayToIsoDate(day), value: metricValue(a, b, 'revenue') })) }
+}
+
+export const COUPON_SORT_FIELDS = ['code', 'orders', 'revenue', 'discountTotal', 'aov'] as const
+
+/** Coupons used in the range (order filters apply, `coupon` is ignored). Revenue = order totals. */
+export function couponPerformance(db: Db, spec: FilterSpec): PagedResult<CouponPerformanceDto> {
+  const o = db.orders
+  const n = db.reference.coupons.length
+  const orders = new Float64Array(n)
+  const revenue = new Float64Array(n)
+  const discount = new Float64Array(n)
+  for (const i of filterOrders(db, { ...spec, coupon: undefined })) {
+    const k = o.coupon[i]!
+    if (k < 0) continue
+    orders[k]!++
+    revenue[k]! += o.total[i]!
+    discount[k]! += o.discount[i]!
+  }
+  const rows: CouponPerformanceDto[] = []
+  db.reference.coupons.forEach((c, k) => {
+    if (!orders[k]) return
+    rows.push({
+      code: c.code,
+      campaign: c.campaign,
+      discountType: c.discountType,
+      discountValue: c.discountType === 'fixed' ? halalasToSar(c.discountValue) : c.discountValue,
+      orders: orders[k]!,
+      revenue: halalasToSar(revenue[k]!),
+      discountTotal: halalasToSar(discount[k]!),
+      aov: halalasToSar(Math.round(revenue[k]! / orders[k]!)),
+    })
+  })
+  const sort = spec.sort.length ? spec.sort : DEFAULT_COUPON_SORT
+  rows.sort((a, b) => {
+    for (const s of sort) {
+      const key = s.field as (typeof COUPON_SORT_FIELDS)[number]
+      const d = key === 'code' ? a.code.localeCompare(b.code) : a[key] - b[key]
+      if (d) return s.dir === 'asc' ? d : -d
+    }
+    return a.code.localeCompare(b.code)
+  })
+  const start = (spec.page - 1) * spec.pageSize
+  return { items: rows.slice(start, start + spec.pageSize), page: spec.page, pageSize: spec.pageSize, totalCount: rows.length, totalPages: Math.ceil(rows.length / spec.pageSize) }
 }

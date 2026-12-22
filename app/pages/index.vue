@@ -4,7 +4,6 @@
 import type { Granularity, Metric } from '#shared/types/enums'
 import { CHANNELS, GRANULARITIES } from '#shared/utils/enum-values'
 import { autoGranularity } from '#shared/utils/granularity'
-import { useChartTheme } from '~/lib/chart-theme'
 import { analyticsApi } from '~/services/api/analytics'
 
 const { t } = useI18n()
@@ -13,7 +12,6 @@ useHead({ title: () => t('pages.overview.title') })
 const { data: lookups, error: lookupsError, load: loadLookups, label } = useLookups()
 const { spec, update } = useFilterSpec()
 const { money, number, percent, compact, dateRange, list } = useFormat()
-const { palette } = useChartTheme()
 loadLookups().catch(() => {})
 
 const ready = () => !!lookups.value
@@ -78,7 +76,6 @@ const revenueSummary = computed(() => {
 
 // ---- channels
 const channelRows = computed(() => (channels.data.value?.rows ?? []).map(r => ({ ...r, label: label('channels', r.key) })))
-const channelColor = (key: string) => palette.value.series[Math.max(0, CHANNELS.indexOf(key as (typeof CHANNELS)[number]))]!
 const channelSummary = computed(() => list(channelRows.value.map(r => `${r.label} ${percent(r.share)}`)))
 </script>
 
@@ -165,23 +162,17 @@ const channelSummary = computed(() => list(channelRows.value.map(r => `${r.label
               <Skeleton v-for="n in 5" :key="n" class="h-4 w-full" />
             </div>
             <EmptyState v-else-if="!channelRows.length" :title="t('overview.empty.title')" />
-            <div v-else class="flex flex-col items-center gap-5" :class="channels.pending.value ? 'opacity-70 transition-opacity' : ''">
-              <div class="relative">
-                <LazyShareDoughnut :rows="channelRows" :color-keys="CHANNELS" :format="v => money(v)" :summary="t('overview.channels.summary', { list: channelSummary })" />
-                <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span class="text-xs text-muted-foreground">{{ t('overview.channels.total') }}</span>
-                  <span class="text-base font-semibold tabular-nums">{{ money(channels.data.value.total, { compact: true }) }}</span>
-                </div>
-              </div>
-              <ul class="w-full space-y-2 text-sm">
-                <li v-for="r in channelRows" :key="r.key" class="flex items-center gap-2">
-                  <span class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: channelColor(r.key) }" aria-hidden="true" />
-                  <span class="flex-1 truncate">{{ r.label }}</span>
-                  <span class="tabular-nums text-muted-foreground">{{ percent(r.share) }}</span>
-                  <span class="w-24 text-end font-medium tabular-nums">{{ money(r.value, { decimals: 0 }) }}</span>
-                </li>
-              </ul>
-            </div>
+            <ShareBreakdown
+              v-else
+              :class="channels.pending.value ? 'opacity-70 transition-opacity' : ''"
+              :rows="channelRows"
+              :color-keys="CHANNELS"
+              :total="channels.data.value.total"
+              :total-label="t('overview.channels.total')"
+              :format="v => money(v, { decimals: 0 })"
+              :total-format="v => money(v, { compact: true })"
+              :summary="t('overview.channels.summary', { list: channelSummary })"
+            />
           </CardContent>
         </Card>
       </div>

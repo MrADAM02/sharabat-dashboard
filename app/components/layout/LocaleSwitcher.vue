@@ -6,8 +6,9 @@ const other = computed(() => (locale.value === 'ar' ? 'en' : 'ar'))
 </script>
 
 <template>
-  <Button variant="ghost" size="sm" :aria-label="t('locale.label')" @click="setLocale(other)">
-    <LanguagesIcon />
+  <Button variant="ghost" size="sm" @click="setLocale(other)">
+    <LanguagesIcon aria-hidden="true" />
+    <span class="sr-only">{{ t('locale.label') }}: </span>
     <span :lang="other">{{ t('locale.switchTo') }}</span>
   </Button>
 </template>

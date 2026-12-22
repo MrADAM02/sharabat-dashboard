@@ -173,3 +173,12 @@
     line-height: 1.65;
   }
 }
+
+/* Density (Settings → ui store → <html data-density>). Unlayered, so it wins over the utilities. */
+html[data-density="compact"] [data-slot="table-cell"] {
+  padding-block: 0.25rem;
+}
+
+html[data-density="compact"] [data-slot="table-head"] {
+  height: 2rem;
+}

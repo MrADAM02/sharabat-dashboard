@@ -17,7 +17,7 @@ const { t } = useI18n()
   <Card size="sm" class="gap-2">
     <CardContent class="space-y-2">
       <div class="flex items-center justify-between gap-2">
-        <h3 class="text-sm font-medium text-muted-foreground">{{ label }}</h3>
+        <h2 class="text-sm font-medium text-muted-foreground">{{ label }}</h2>
         <TrendBadge v-if="value !== undefined" :change-pct="changePct ?? null" :invert="invert" />
       </div>
       <template v-if="value !== undefined">

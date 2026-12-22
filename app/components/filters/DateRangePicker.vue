@@ -51,9 +51,12 @@ function applyDraft() {
 <template>
   <Popover v-model:open="open">
     <PopoverTrigger as-child>
-      <Button variant="outline" size="sm" :aria-label="`${t('filters.dateRange')}: ${rangeText}`" :title="rangeText">
+      <!-- The accessible name starts with the visible text (WCAG 2.5.3), with the label and dates around it. -->
+      <Button variant="outline" size="sm" :title="rangeText">
         <CalendarRange data-icon="inline-start" aria-hidden="true" />
+        <span class="sr-only">{{ t('filters.dateRange') }}: </span>
         <span class="tabular-nums">{{ current === 'custom' ? rangeText : t(`filters.presets.${current}`) }}</span>
+        <span v-if="current !== 'custom'" class="sr-only"> ({{ rangeText }})</span>
       </Button>
     </PopoverTrigger>
     <PopoverContent align="start" class="w-auto max-w-[calc(100vw-2rem)] p-0">

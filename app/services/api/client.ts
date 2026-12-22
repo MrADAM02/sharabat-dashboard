@@ -64,7 +64,11 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
       query: request.query,
       body: request.body,
       signal: request.signal,
-      headers: role ? { 'X-Demo-Role': role } : undefined,
+      headers: {
+        // The app's locale (not the browser's), so the server can sort by localized names.
+        'Accept-Language': typeof document === 'undefined' ? 'ar' : document.documentElement.lang || 'ar',
+        ...(role ? { 'X-Demo-Role': role } : {}),
+      },
     })
   }
   catch (error) {

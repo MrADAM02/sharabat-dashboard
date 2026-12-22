@@ -1,4 +1,5 @@
-import type { BreakdownDimension, BreakdownDto, KpiSummaryDto, SeriesSplit, TimeSeriesDto, TopProductDto } from '#shared/types/dto/analytics'
+import type { PagedResult } from '#shared/types/common'
+import type { BreakdownDimension, BreakdownDto, CouponPerformanceDto, KpiSummaryDto, SeriesSplit, TimeSeriesDto, TopProductDto } from '#shared/types/dto/analytics'
 import type { Metric } from '#shared/types/enums'
 import type { FilterSpec } from '#shared/types/filter-spec'
 import type { ActivityItemDto } from '#shared/types/realtime'
@@ -19,6 +20,10 @@ export const analyticsApi = {
 
   topProducts: (spec: FilterSpec, limit: number, signal?: AbortSignal) =>
     apiFetch<TopProductDto[]>('/analytics/top-products', { query: { ...specQuery(spec, [...NOT_ANALYTICS, 'granularity']), limit: String(limit) }, signal }),
+
+  /** Coupon performance (marketing.view); paged and sortable. */
+  coupons: (spec: FilterSpec, signal?: AbortSignal) =>
+    apiFetch<PagedResult<CouponPerformanceDto>>('/analytics/coupons', { query: specQuery(spec, ['granularity', 'coupon']), signal }),
 
   activity: (limit: number, signal?: AbortSignal) =>
     apiFetch<ActivityItemDto[]>('/activity', { query: { limit: String(limit) }, signal }),

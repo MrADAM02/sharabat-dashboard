@@ -17,6 +17,9 @@ export const COLLECTIONS = allOf<CollectionCode>()(['classic', 'sports', 'funky'
 export const PACK_TYPES = allOf<PackType>()(['single', 'pack3', 'pack5', 'giftBox'])
 export const SIZES = allOf<SizeCode>()(['kidsS', 'kidsM', 'kidsL', 's', 'm', 'l', 'xl'])
 export const CUSTOMER_SEGMENTS = allOf<CustomerSegment>()(['new', 'returning', 'vip'])
+/** Segment rule (lifetime): new = 1 order, returning = 2–4, vip = VIP_MIN_ORDERS+ or LTV over VIP_MIN_LTV_SAR. */
+export const VIP_MIN_ORDERS = 5
+export const VIP_MIN_LTV_SAR = 1500
 export const STOCK_STATUSES = allOf<StockStatus>()(['ok', 'low', 'out'])
 export const ROLE_IDS = allOf<RoleId>()(['admin', 'storeManager', 'marketing', 'support'])
 export const GRANULARITIES = allOf<Granularity>()(['day', 'week', 'month'])

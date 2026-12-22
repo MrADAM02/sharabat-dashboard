@@ -4,10 +4,12 @@ import { db } from '../utils/db'
 import { warmOrderJson } from '../utils/order-json'
 import { warmOrderSort } from '../utils/orders-query'
 import { inventoryRows } from '../utils/inventory'
+import { customerIndex } from '../utils/customers'
 
 export default defineNitroPlugin(() => {
   if (!db.orders.count) console.warn('[db] The dataset has no orders. Run `pnpm seed`.')
   warmOrderJson(db)
   warmOrderSort(db)
   inventoryRows(db)
+  customerIndex(db)
 })

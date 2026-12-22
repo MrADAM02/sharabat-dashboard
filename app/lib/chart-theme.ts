@@ -18,6 +18,8 @@ export interface ChartPalette {
   surface: string
   tooltipBg: string
   tooltipText: string
+  /** Low → high ends of a sequential scale (the regions map). */
+  sequential: readonly [string, string]
 }
 
 const LIGHT: ChartPalette = {
@@ -28,6 +30,7 @@ const LIGHT: ChartPalette = {
   surface: '#FFFFFF',
   tooltipBg: '#1C2E45',
   tooltipText: '#F4EFE6',
+  sequential: ['#F6E6DF', '#B0553C'],
 }
 
 const DARK: ChartPalette = {
@@ -38,6 +41,7 @@ const DARK: ChartPalette = {
   surface: '#17263A',
   tooltipBg: '#F4EFE6',
   tooltipText: '#1C2E45',
+  sequential: ['#2C4058', '#E08A6E'],
 }
 
 export function useChartTheme() {

@@ -17,15 +17,16 @@ function isActive(to: string) {
 <template>
   <!-- side="left" is the inline-start side in shadcn-vue's RTL mode (right in Arabic). -->
   <Sidebar side="left" collapsible="icon">
-    <SidebarHeader class="h-14 justify-center border-b border-sidebar-border">
-      <NuxtLink to="/" class="rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-        <BrandMark class="group-data-[collapsible=icon]:hidden" />
-        <BrandMark :show-name="false" class="hidden group-data-[collapsible=icon]:flex" />
-      </NuxtLink>
-    </SidebarHeader>
+    <!-- One nav landmark around the home link and the sections, so no sidebar content sits outside a landmark. -->
+    <nav :aria-label="t('nav.main')" class="flex min-h-0 flex-1 flex-col">
+      <SidebarHeader class="h-14 justify-center border-b border-sidebar-border">
+        <NuxtLink to="/" class="rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+          <BrandMark class="group-data-[collapsible=icon]:hidden" />
+          <BrandMark :show-name="false" class="hidden group-data-[collapsible=icon]:flex" />
+        </NuxtLink>
+      </SidebarHeader>
 
-    <SidebarContent>
-      <nav :aria-label="t('nav.main')">
+      <SidebarContent>
         <SidebarGroup v-for="section in navSections" :key="section.labelKey">
           <SidebarGroupLabel>{{ t(section.labelKey) }}</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -41,8 +42,8 @@ function isActive(to: string) {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-      </nav>
-    </SidebarContent>
+      </SidebarContent>
+    </nav>
 
     <SidebarRail />
   </Sidebar>

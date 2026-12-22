@@ -204,6 +204,8 @@ export interface CustomerListItemDto {
 }
 export interface CustomerDetailDto extends CustomerListItemDto { email?: string; favouriteCollection: CollectionCode; recentOrders: OrderListItemDto[] }
 export interface CohortRowDto { cohort: string; size: number; retention: number[] }   // cohort "2026-03"; retention[m] = share ordering in month +m
+// (added in M4) GET /api/customers/segments: customers with an order in the range, per lifetime segment
+export interface CustomerSegmentDto { segment: CustomerSegment; customers: number; share: number; avgLtv: Money; revenue: Money }   // share 0–1; revenue = their orders in the range
 
 // shared/types/dto/access.ts
 export type Permission =
@@ -256,7 +258,7 @@ export type ActivityItemDto = RealtimeEvent                            // GET /a
 | `GET /api/orders/export` | `OrderListItemDto[]` (≤ 20k, redacted) | orders.export |
 | `GET /api/products` · `/api/products/{id}` | paged · detail | products.read |
 | `GET /api/inventory` · `/api/inventory/alerts` | `PagedResult<InventoryRowDto>` · low/out rows | inventory.read |
-| `GET /api/customers` · `/api/customers/{id}` · `/api/customers/cohorts` | paged · detail · `CohortRowDto[]` | customers.read |
+| `GET /api/customers` · `/api/customers/{id}` · `/api/customers/segments` · `/api/customers/cohorts` | paged · detail · `CustomerSegmentDto[]` · `CohortRowDto[]` | customers.read |
 | `GET /api/users` · `/api/roles` · `/api/permissions` | `UserDto[]` · `RoleDto[]` · `PermissionGroupDto[]` | users.read |
 
 Frontend service functions use **relative paths** (`/orders`). `runtimeConfig.public.apiBase` is `/api` today and becomes the .NET base URL later, so pages never change.
@@ -335,12 +337,12 @@ Changes made during M2:
 
 **Acceptance:** Changing the date range or a channel updates every widget, and the URL is shareable (pasting it into a new tab reproduces the view). Totals agree across widgets (KPI revenue = sum of the series = sum of the channel breakdown) and are checked in a unit test. Skeletons appear during the artificial latency. The White Friday and Ramadan spikes are visible in the 12-month view. Numbers use tabular digits.
 
-**Status (2026-12-22): done, not yet deployed.** All acceptance criteria verified locally and on the production build under `wrangler dev`.
+**Status (2026-12-22): done; deployed.** All acceptance criteria verified locally and on the production build under `wrangler dev`.
 - Playwright (ar + en, light + dark, desktop + mobile): skeletons show during the latency; presets, custom calendar range, compare mode, granularity and the channel filter update every widget and the URL. The global filters carry over to Orders and back, and survive a reload. A shared link reproduces the same KPIs in a fresh browser. No console errors.
 - 12-month weekly view: the top weeks are White Friday (22 Nov), the last ten nights of Ramadan (8 and 15 Mar) and National Day (20 Sep).
 - Vitest: 74 tests. New: KPI = Σ series = Σ channel breakdown = Σ split series for 4 specs (incl. line-level product filters); KPIs against a brute-force reference over order DTOs; gross margin; compare ranges (previous year keeps the calendar date, 29 Feb → 28 Feb; previous values only inside the data); Sunday weeks, month buckets, Riyadh day boundary; activity cut-off and ordering; date presets.
 - Client JS (production build, gzipped, as downloaded): Overview 288 KB, of which Chart.js is a 65 KB lazy chunk and the entry chunk 134 KB; Orders 233 KB. The range calendar loads only when the picker opens. This is over M6's 250 KB initial-JS target on Overview, so M6 needs a trim (e.g. defer the chart chunk until visible, audit the entry chunk).
-- Not yet measured on the deployed Worker (CPU of the analytics routes).
+- Deployed CPU (`wrangler tail`, p50): 30-day range 3–8 ms per analytics route; 12 months 8–14 ms (top products and breakdown the highest); an 18-month collection breakdown 19 ms (max 31). M4 moved the per-line maths to startup to bring these down (see M4).
 
 Changes made during M3:
 - Contract (additive): `Metric` gained `newCustomers` and `returnRate`; `TopProductDto` gained `colorway` (products share names across colourways); `TimeSeriesDto` documents `SeriesSplit` (`channel | paymentMethod | status | region`, region needs analytics.view). Number conventions are documented at the top of `shared/types/dto/analytics.ts`.
@@ -358,6 +360,24 @@ Changes made during M3:
 - **Settings**: language, theme (light/dark/system), density, and dataset info (anchor date, seed, generated at).
 
 **Acceptance:** Every page has loading, empty and error states (an injected 500 shows a retry card). The ECharts chunk loads only on `/analytics` (checked in the build analyzer). Each page passes a quick axe check (no critical issues) in both directions. Every page reacts to the global filters where they apply.
+
+**Status (2026-12-22): done, not yet deployed.** Verified on the production build under `wrangler dev`.
+- Playwright (ar + en; dark for Customers, Analytics and Inventory): product drawer (`?product=`), Inventory tab (`?tab=`), "below reorder level" (= `stockStatuses=low&stockStatuses=out`), segment cards toggling the table's segment filter, customer drawer (`?customer=`, recent orders link to `/orders?order=`), map tooltip, permission-matrix edits with the local-only banner, density surviving navigation. Segment cards change with the global range. No console errors.
+- Injected 500s (route interception) on Products, Customers, Analytics (3 widgets) and Users show retry cards; retry recovers. A 403 shows the "no access" state without retry.
+- axe (@axe-core/playwright) on every page in both directions, light and dark: no critical or serious issues. The one remaining (moderate) finding was fixed afterwards: the sidebar brand sat outside any landmark.
+- ECharts: one 161 KB (gzipped) chunk, requested only on `/analytics`; the 16 KB GeoJSON is fetched by the map component.
+- Client JS downloaded (gzipped): Overview 319 KB, Orders 260, Products 253, Customers 252, Users 227, Settings 225, Analytics 479 (incl. ECharts 161 and Chart.js 68, both lazy). Still over M6's 250 KB target on Overview and Orders.
+- Vitest: 86 tests. New: product sales = KPI units = collection breakdown; product detail (single pass) = list values; inventory filters and urgency order; segment counts = active customers and Σ segment revenue = KPI revenue; the segment filter matches the card counts; customer search by id (regression); packed customer sorts against a reference comparator; cohorts; coupon totals.
+- Node timings for the full 18-month window (fixture, per call): products 1.8 ms, product detail 1.5, customers 1.9, segments 0.8, coupons 0.7, region breakdown 1.1, channel split 1.7. Deployed CPU still to be measured with `wrangler tail`.
+
+Changes made during M4:
+- Contract (additive): `CustomerSegmentDto` and `GET /api/customers/segments` (segment cards). `/api/customers` lists customers with at least one order matching the filters (range, channels, …); `segments` and `q` apply to the customer (q matches the name or an exact customer id).
+- Product, inventory and customer lists sort by name with a locale collator (`Accept-Language`, which the API client now sends); the .NET API should do the same.
+- Default sorts live in `shared/utils/default-sort.ts`, shared by the server and the tables.
+- Per-line revenue, net and profit (after the pro-rata discount) and line product/collection/pack columns are computed at startup (`hydrate.ts`), so line-level aggregation is a typed-array loop.
+- Customer sorts pack the key and index into one `Float64Array` sort (a comparator over ~7k customers cost ~3 ms in Node). Product detail aggregates only its own lines.
+- Segment rule constants (`VIP_MIN_ORDERS`, `VIP_MIN_LTV_SAR`) are shared so the cards can state the rule.
+- shadcn-vue fixes: the tabs used Base UI-style `data-active`/`data-horizontal` variants (Reka sets `data-state`/`data-orientation`), so the active tab and layout styles never applied; `<Table>` now puts attributes such as `aria-label` on the `<table>`; `<SidebarInset>` is a `div` (the layout's `<main>` was nested in another `<main>`).
 
 ### M5 — RBAC
 - Login page with 4 role cards (Admin, Store Manager, Marketing, Support, each with a short description of its access). `POST /api/auth/demo-login` sets a cookie, and the auth store holds the `SessionDto`. A role switcher in the top bar re-logs in and refetches the visible data.
