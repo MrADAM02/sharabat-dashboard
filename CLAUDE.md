@@ -18,15 +18,15 @@ The full plan, milestones and acceptance criteria are in [docs/PLAN.md](docs/PLA
 ## Commands
 | Command | What it does |
 |---|---|
-| `pnpm dev` | dev server on :3000 (from M2: runs `seed` first if `server/data/` is empty) |
-| `pnpm seed` | (M2) regenerate `server/data/*.json` (`SEED_ANCHOR_DATE=YYYY-MM-DD` to pin the window) |
-| `pnpm build` | production build to `.output/` (from M2: seeds first) |
+| `pnpm dev` | dev server on :3000 (runs `seed --if-missing` first) |
+| `pnpm seed` | regenerate `server/data/dataset.js` (`SEED_ANCHOR_DATE=YYYY-MM-DD` to pin the window) |
+| `pnpm build` | seed, then production build to `.output/` |
 | `pnpm preview` | serve the **existing** `.output/` under `wrangler dev` (workerd, :8787); run `pnpm build` first |
 | `pnpm lint` · `pnpm lint:rtl` · `pnpm typecheck` | ESLint · physical-direction class check · vue-tsc |
-| `pnpm test` · `pnpm test:e2e` | (M2) Vitest unit tests · (M6) Playwright smoke tests |
+| `pnpm test` · `pnpm test:e2e` | Vitest unit tests (`tests/unit/`, no Nuxt runtime) · (M6) Playwright smoke tests |
 | `pnpm deploy` | build + `wrangler deploy` (needs `wrangler login`) |
 
-Before calling work done, run `pnpm lint && pnpm lint:rtl && pnpm typecheck` (and `pnpm test` once it exists).
+Before calling work done, run `pnpm lint && pnpm lint:rtl && pnpm typecheck && pnpm test`. `typecheck` also covers `scripts/` and `tests/` (`tsconfig.tools.json`).
 
 ## API contract rules (the most important section)
 - **DTOs live in `shared/types/`**. They are the contract with the future .NET API. Never change a DTO shape for UI convenience; adapt in the page or a composable instead. If the contract really must change, update `docs/PLAN.md` in the same change.
@@ -35,7 +35,7 @@ Before calling work done, run `pnpm lint && pnpm lint:rtl && pnpm typecheck` (an
   - optional fields are **omitted**, never sent as `null` (unless the type says `| null`)
   - money is a SAR number (VAT-inclusive, 2 dp)
   - timestamps are UTC ISO strings (`IsoDateTime`); calendar dates are Riyadh-local `YYYY-MM-DD` (`IsoDate`)
-- Errors are RFC 7807 **ProblemDetails**. Server code throws through `server/utils/problem.ts`, never with ad-hoc shapes.
+- Errors are RFC 7807 **ProblemDetails**. Server code throws through `server/utils/problem.ts` (`throw problem(404, …)`, `validationProblem(errors)`), never with ad-hoc shapes; `server/error.ts` sends them as `application/problem+json`. Unknown `/api` routes hit `server/api/[...path].ts` (404).
 - Every endpoint takes the **one `FilterSpec`**. Query arrays use repeated keys (`channels=noon&channels=salla`), sort is `sort=field:dir` (repeatable), pages are **1-based**, and `pageSize` is at most 100. Empty array means no restriction.
 - **`shared/utils/filter-spec-query.ts` is the only parser and serializer** for FilterSpec. It is used by the URL sync, by the API client and by the server (`getFilterSpec(event)`). Don't parse query params anywhere else.
 - Frontend services (`app/services/api/*`) call **relative paths** (`/orders`) through `client.ts`, which adds the base URL and the `X-Demo-Role` header. Pages and components never call `$fetch`/`useFetch` on API URLs directly.
@@ -47,6 +47,7 @@ Before calling work done, run `pnpm lint && pnpm lint:rtl && pnpm typecheck` (an
 - The server is the authority. Every route calls `requirePermission(event, …)`, and responses go through `redact()`:
   - without `finance.view`, cost, margin and profit fields are stripped
   - without `customers.pii`, phone and address are masked and email is dropped
+  - `redact()` is for customer and order data; staff e-mails in `/api/users` are not customer PII
 - Hiding a button is a UX choice; the API must also refuse.
 
 ## RTL / i18n
@@ -88,12 +89,13 @@ Use the semantic tokens in `app/assets/css/main.css`; don't scatter hex values t
 - Logos (`public/brand/`): render with `<img>`, **never inline the SVG**. All four files use the same `id="sock-body"` clipPath, so two inlined logos on one page would break each other. Use the `-dark` variants in dark mode.
 
 ## Mock data
-- `pnpm seed` (`scripts/seed/`) writes compact tuple/dictionary JSON to **`server/data/`**. That folder is generated and gitignored: **never hand-edit or commit it**. Use `server/data/`, not `server/assets/`; Nitro already bundles `server/assets/` as storage, so importing data from there would put it in the bundle twice.
+- `pnpm seed` (`scripts/seed/`) writes one compact module, **`server/data/dataset.js`** (shape in `server/data/format.ts`, the only committed files there besides `pricing.ts` and `dataset.d.ts`). The generated file is gitignored: **never hand-edit or commit it**. Use `server/data/`, not `server/assets/`; Nitro already bundles `server/assets/` as storage, so importing data from there would put it in the bundle twice.
 - The fixed faker seed and an 18-month window ending on the build day (or `SEED_ANCHOR_DATE`) mean the same seed and anchor always produce identical data. A test enforces this.
 - The seed fails if the gzipped data is over **1.5 MB**. Keep it under.
-- `server/utils/db.ts` hydrates the data **once at module scope** (Worker startup). Request handlers must not parse JSON or loop over the full dataset more than needed. Narrow to the date range by binary search first. Per-request CPU budget is **under 10 ms**.
+- `server/utils/db.ts` hydrates the data (`hydrate.ts`) **once at module scope**; `server/plugins/db.ts` imports it so this happens at Worker startup, not in the first request. Pure server modules (`hydrate`, `orders-query`, `order-dto`, `order-json`, `redact`) import nothing from h3/Nitro so Vitest can test them with a pinned dataset (`tests/unit/fixture.ts`); handler-side helpers (`problem`, `session`, `filter-spec`) use Nitro auto-imports. Request handlers must not parse JSON or loop over the full dataset more than needed. Narrow to the date range by binary search first. Per-request CPU budget is **under 10 ms**.
 - No runtime data generation on the server. No faker (or any seed code) imported into `app/`. The client realtime simulator uses its own small seeded PRNG.
-- Artificial latency (`server/utils/latency.ts`, 150–450 ms) is wall-clock only; set it to 0 in tests.
+- Artificial latency (`server/middleware/02.latency.ts`, 150–450 ms) is wall-clock only; `NUXT_MOCK_LATENCY_MAX=0` turns it off.
+- `JSON.stringify` costs ~2.5 µs per order row. Big responses (exports) are served from rows pre-serialized at startup (`server/utils/order-json.ts`, built through `redact()`). Measure handler CPU before adding a heavy endpoint.
 
 ## Real-time
 - `useRealtime()` sits on a `RealtimeTransport` interface (`app/realtime/transport.ts`). Today that's the simulator; later SignalR. Event names (`order.created`, `order.shipped`, `stock.low`) and payloads (`shared/types/realtime.ts`) must match the future hub. Pages only use `useRealtime()`, never a transport directly.
@@ -108,5 +110,6 @@ Use the semantic tokens in `app/assets/css/main.css`; don't scatter hex values t
 - Components are auto-imported **by file name without a folder prefix** (`components/layout/AppSidebar.vue` → `<AppSidebar>`), so file names must be unique across folders. `components/ui/` is registered by shadcn-nuxt with no prefix (`<Button>`, `<Sidebar>`). Don't create app components whose names clash with shadcn ones.
 - Navigation lives in `app/lib/navigation.ts`, with the required permission next to each item.
 - Pinia stores: `filters` (global FilterSpec ↔ URL via `useFilterSync()`), `auth` (session + permissions), `realtime`, `ui`. Filter state that should survive a reload belongs in the URL query, not in local state.
-- Every data view has loading (skeleton), empty and error (retry) states.
+- Every data view has loading (skeleton), empty and error (retry) states (`<DataTable>`, `<EmptyState>`, `<ErrorState>`).
+- Data loading: services in `app/services/api/*` + `useApiQuery()` (keeps previous data, aborts stale requests). Reference data via `useLookups()` (`label(list, code)`, `text(localized)`). Until M3, list pages read and write their FilterSpec with `useFilterSpec()` (URL is the source of truth; page-owned keys like `?order=` go through `setPageParam`). Server tables use `useServerTable()` + `<DataTable>` (TanStack Table v9, manual sorting/paging).
 - Tests: query engine, FilterSpec round-trip, redaction, Riyadh bucketing and cross-widget totals get Vitest unit tests in `tests/unit/`. When fixing a bug in any of them, add a test that reproduces it.

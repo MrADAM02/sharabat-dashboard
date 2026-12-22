@@ -47,6 +47,9 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
+    // Artificial /api latency in ms (server/middleware/02.latency.ts). NUXT_MOCK_LATENCY_MAX=0 disables it.
+    mockLatencyMin: 150,
+    mockLatencyMax: 450,
     public: {
       // '/api' = Nitro mock routes. Point at the ASP.NET Core API later; no page changes.
       apiBase: '/api',
@@ -101,6 +104,8 @@ export default defineNuxtConfig({
 
   nitro: {
     preset: 'cloudflare_module',
+    // /api errors leave as RFC 7807 ProblemDetails.
+    errorHandler: '~~/server/error.ts',
     cloudflare: {
       nodeCompat: true,
       deployConfig: false,

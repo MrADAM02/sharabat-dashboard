@@ -1,0 +1,18 @@
+// Type-checks the Node-side code Nuxt doesn't cover: the seed script, unit tests, vitest config.
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "noUncheckedIndexedAccess": true,
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    "allowJs": false,
+    "resolveJsonModule": true,
+    "paths": { "#shared/*": ["./shared/*"] }
+  },
+  "include": ["scripts/**/*.ts", "tests/unit/**/*.ts", "vitest.config.ts"]
+}

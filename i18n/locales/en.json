@@ -88,5 +88,92 @@
   },
   "common": {
     "close": "Close"
+  },
+  "state": {
+    "errorTitle": "Couldn’t load the data",
+    "errorBody": "Something went wrong while contacting the server. Please try again.",
+    "forbiddenTitle": "You don’t have access",
+    "forbiddenBody": "Your current role isn’t allowed to see this data.",
+    "retry": "Try again"
+  },
+  "table": {
+    "range": "{start}–{end} of {total}",
+    "rowsPerPage": "Rows per page",
+    "page": "Page {page} of {pages}",
+    "previous": "Previous page",
+    "next": "Next page"
+  },
+  "filters": {
+    "selected": "{count} selected",
+    "searchIn": "Search {name}",
+    "noMatches": "No matches",
+    "clear": "Clear selection",
+    "clearAll": "Clear all filters",
+    "remove": "Remove {name}",
+    "dateRange": "Date range",
+    "rangeText": "{from} – {to}",
+    "presets": {
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "last90": "Last 90 days",
+      "last365": "Last 12 months",
+      "all": "All time",
+      "custom": "Custom range"
+    }
+  },
+  "orders": {
+    "allStatuses": "All",
+    "statusTabs": "Order status",
+    "searchPlaceholder": "Search order number or customer",
+    "filters": {
+      "channel": "Channel",
+      "payment": "Payment",
+      "city": "City",
+      "coupon": "Coupon"
+    },
+    "columns": {
+      "number": "Order",
+      "createdAt": "Date",
+      "customer": "Customer",
+      "city": "City",
+      "channel": "Channel",
+      "payment": "Payment",
+      "status": "Status",
+      "items": "Items",
+      "coupon": "Coupon",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "shipping": "Shipping",
+      "vat": "VAT",
+      "total": "Total",
+      "cost": "Cost",
+      "grossProfit": "Gross profit"
+    },
+    "empty": {
+      "title": "No matching orders",
+      "body": "Try a different date range or remove some filters."
+    },
+    "export": "Export",
+    "exporting": "Exporting…",
+    "exportCsv": "CSV file",
+    "exportXlsx": "Excel file",
+    "exported": "Exported {count} orders",
+    "exportFailed": "Export failed",
+    "exportFileName": "sharabat-orders",
+    "exportSheet": "Orders",
+    "detail": {
+      "loading": "Loading order…",
+      "customer": "Customer",
+      "items": "Items ({count})",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "shipping": "Shipping",
+      "freeShipping": "Free",
+      "total": "Total",
+      "vatIncluded": "Includes VAT",
+      "cost": "Cost of goods",
+      "grossProfit": "Gross profit",
+      "timeline": "Shipping & status"
+    }
   }
 }

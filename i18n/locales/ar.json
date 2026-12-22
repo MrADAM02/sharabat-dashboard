@@ -88,5 +88,92 @@
   },
   "common": {
     "close": "إغلاق"
+  },
+  "state": {
+    "errorTitle": "تعذّر تحميل البيانات",
+    "errorBody": "حدث خطأ أثناء الاتصال بالخادم. حاول مرة أخرى.",
+    "forbiddenTitle": "لا تملك صلاحية الوصول",
+    "forbiddenBody": "دورك الحالي لا يسمح بعرض هذه البيانات.",
+    "retry": "إعادة المحاولة"
+  },
+  "table": {
+    "range": "{start}–{end} من {total}",
+    "rowsPerPage": "عدد الصفوف",
+    "page": "صفحة {page} من {pages}",
+    "previous": "الصفحة السابقة",
+    "next": "الصفحة التالية"
+  },
+  "filters": {
+    "selected": "{count} محدد",
+    "searchIn": "ابحث في {name}",
+    "noMatches": "لا توجد نتائج",
+    "clear": "مسح التحديد",
+    "clearAll": "مسح كل الفلاتر",
+    "remove": "إزالة {name}",
+    "dateRange": "الفترة الزمنية",
+    "rangeText": "{from} – {to}",
+    "presets": {
+      "last7": "آخر 7 أيام",
+      "last30": "آخر 30 يوماً",
+      "last90": "آخر 90 يوماً",
+      "last365": "آخر 12 شهراً",
+      "all": "كل الفترة",
+      "custom": "فترة مخصصة"
+    }
+  },
+  "orders": {
+    "allStatuses": "الكل",
+    "statusTabs": "حالة الطلب",
+    "searchPlaceholder": "ابحث برقم الطلب أو اسم العميل",
+    "filters": {
+      "channel": "القناة",
+      "payment": "الدفع",
+      "city": "المدينة",
+      "coupon": "الكوبون"
+    },
+    "columns": {
+      "number": "رقم الطلب",
+      "createdAt": "التاريخ",
+      "customer": "العميل",
+      "city": "المدينة",
+      "channel": "القناة",
+      "payment": "طريقة الدفع",
+      "status": "الحالة",
+      "items": "القطع",
+      "coupon": "الكوبون",
+      "subtotal": "المجموع الفرعي",
+      "discount": "الخصم",
+      "shipping": "الشحن",
+      "vat": "ضريبة القيمة المضافة",
+      "total": "الإجمالي",
+      "cost": "التكلفة",
+      "grossProfit": "إجمالي الربح"
+    },
+    "empty": {
+      "title": "لا توجد طلبات مطابقة",
+      "body": "جرّب تغيير الفترة الزمنية أو إزالة بعض الفلاتر."
+    },
+    "export": "تصدير",
+    "exporting": "جارٍ التصدير…",
+    "exportCsv": "ملف CSV",
+    "exportXlsx": "ملف Excel",
+    "exported": "تم تصدير {count} طلب",
+    "exportFailed": "تعذّر التصدير",
+    "exportFileName": "طلبات-شرابات",
+    "exportSheet": "الطلبات",
+    "detail": {
+      "loading": "جارٍ تحميل الطلب…",
+      "customer": "العميل",
+      "items": "المنتجات ({count})",
+      "subtotal": "المجموع الفرعي",
+      "discount": "الخصم",
+      "shipping": "الشحن",
+      "freeShipping": "مجاني",
+      "total": "الإجمالي",
+      "vatIncluded": "يشمل ضريبة القيمة المضافة",
+      "cost": "تكلفة البضاعة",
+      "grossProfit": "إجمالي الربح",
+      "timeline": "الشحن والحالة"
+    }
   }
 }

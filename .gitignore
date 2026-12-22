@@ -12,6 +12,7 @@ dist
 
 # Generated mock data (pnpm seed)
 server/data/*.json
+server/data/dataset.js
 
 # Node dependencies
 node_modules
@@ -34,3 +35,4 @@ logs
 .env
 .env.*
 !.env.example
+*.tsbuildinfo

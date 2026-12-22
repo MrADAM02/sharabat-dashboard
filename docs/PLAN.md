@@ -125,6 +125,7 @@ export interface LookupsDto {
   collections: LookupItem<CollectionCode>[]; packTypes: LookupItem<PackType>[]; sizes: LookupItem<SizeCode>[]
   regions: (LookupItem<RegionCode> & { mapName: string })[]; cities: (LookupItem & { regionCode: RegionCode })[]
   warehouses: WarehouseDto[]
+  coupons: LookupItem[]                                                // code + campaign name (added in M2 for the coupon filter)
   dataset: { firstDate: IsoDate; anchorDate: IsoDate; generatedAt: IsoDateTime; seed: number }
 }
 
@@ -261,11 +262,11 @@ export type ActivityItemDto = RealtimeEvent                            // GET /a
 Frontend service functions use **relative paths** (`/orders`). `runtimeConfig.public.apiBase` is `/api` today and becomes the .NET base URL later, so pages never change.
 
 ### Server-side data design (Workers Free plan)
-- Seed output uses a **compact tuple + dictionary encoding** (strings replaced by indexes; amounts in halalas as integers). Budget: **≤ 1.5 MB gzipped total**. `scripts/seed/budget.ts` fails the build if the data goes over.
-- `server/utils/db.ts` imports the JSON modules and hydrates typed arrays **at module scope** (Worker startup, outside the per-request CPU budget). Orders are pre-sorted by `createdAt`, with precomputed `riyadhDay` integers and a collection bitmask per order.
+- Seed output uses a **compact tuple + dictionary encoding** (strings replaced by indexes; amounts in halalas as integers). Budget: **≤ 1.5 MB gzipped total**; `scripts/seed/index.ts` fails the build if the data goes over. (M2: one generated module, `server/data/dataset.js` = `JSON.parse("…")`, typed by `server/data/format.ts`.)
+- `server/utils/db.ts` imports the dataset module and hydrates (`hydrate.ts`) typed arrays **at module scope** (Worker startup, outside the per-request CPU budget). Orders are pre-sorted by `createdAt`, with precomputed `riyadhDay` integers and a collection bitmask per order.
 - Queries use binary search to find the date range, then a single filter/aggregate pass over that slice (30 days ≈ 1–1.5k orders; the full window is ~18k). No rollup tables unless CPU metrics prove they're needed.
 - Riyadh is fixed UTC+3 with no DST, so day bucketing on the server is offset arithmetic (`riyadh-time.ts`); the client formats with `Intl` `timeZone: 'Asia/Riyadh'`.
-- Latency: a random 150–450 ms `setTimeout` (wall time only, no CPU cost). Configurable through `runtimeConfig.mockLatency`; 0 in tests.
+- Latency: a random 150–450 ms `setTimeout` (wall time only, no CPU cost). Configurable through `runtimeConfig.mockLatencyMin/Max` (`NUXT_MOCK_LATENCY_MAX=0` turns it off).
 
 ### Seed generator (`pnpm seed`; runs before `dev` if data is missing and always before `build`)
 - Faker with a fixed seed (`faker.seed(2025)`), window = 18 months ending at the anchor day. Expected volume: **~18k orders, ~90 SKUs (≈18 products × size/pack variants), ~5k customers, 3 warehouses** (Riyadh, Jeddah, Dammam).
@@ -310,6 +311,19 @@ Bundle baseline: the shell's initial JS is ≈ 175 KB gzipped, of which the entr
 - Orders page: status tabs with counts, a search box, filters (status, channel, payment, city, coupon), a sortable, paged table with skeleton rows, and an order detail drawer (items, timeline, totals; drawer opens from the inline-end side). Export to CSV (UTF-8 BOM, so Excel shows Arabic correctly) and XLSX (`write-excel-file`, dynamic import) from `/api/orders/export`.
 
 **Acceptance:** Vitest covers FilterSpec round-trip (query → spec → query is identical), filter/sort/page correctness against fixtures, seed determinism (same seed and anchor give the same hash), redaction, and Riyadh day bucketing at the 21:00Z boundary. Gzipped data is within budget. Deployed `/api/orders` shows p99 CPU **< 10 ms** in Workers Observability. Sorting or filtering any column changes the URL, and a reload restores the same view. Exports open correctly in Excel with Arabic text.
+
+**Status (2026-12-22): done except the deployed CPU check** (needs `wrangler login`).
+- Seed: 17,988 orders, 7,340 customers, 89 SKUs, 267 stock rows; **334 KB gzipped** (budget 1.5 MB); ~0.4 s. White Friday, Ramadan, National Day and back-to-school spikes are in the data.
+- Vitest: 44 tests (FilterSpec round-trip and validation, Riyadh 21:00Z boundary, seed determinism + budget + EAN-13, query engine vs a brute-force reference for 10 filter mixes, sort/page/status counts, money consistency, redaction per role, pre-serialized export rows = `redact()` output for every role).
+- CPU (Node micro-benchmark of handler work incl. JSON): list p50 0.2 ms (30 days) / 3.5 ms (full 18-month window sorted by total); status counts < 1 ms; detail < 0.1 ms; export 0.4 ms (30 days) / 6 ms (full window). Startup hydration ~60–180 ms (separate startup limit).
+- Bundles: Worker 588 KB gzipped (limit 3 MB). Orders page is a 41 KB lazy chunk; write-excel-file a 20 KB chunk loaded on export only.
+- Playwright against `wrangler dev`: sort/filter/tab/page/search all change the URL and a reload restores the same rows; drawer syncs to `?order=` and opens from the inline-end side; CSV has a BOM and Arabic text; XLSX has a frozen header and RTL sheet in Arabic; no console errors.
+
+Changes made during M2:
+- `LookupsDto.coupons` added (contract change, see above). Default sort of list endpoints lives in `shared/utils/default-sort.ts` (UI shows it as the active sort).
+- Exports are served from list-item JSON pre-serialized at Worker startup (`server/utils/order-json.ts`, built through `redact()`; finance fields appended only with `finance.view`). Per-request `JSON.stringify` alone cost ~2.5 µs/row, which put a 30-day export over 10 ms.
+- Until the M3 date-range picker exists, list pages use a range preset select (`RangePresetSelect`).
+- `tsconfig.tools.json` type-checks `scripts/` and `tests/` as part of `pnpm typecheck`.
 
 ### M3 — Global filters + Overview
 - Pinia `filters` store holds the global part of FilterSpec (date range presets: today, 7d, 30d (default), 90d, MTD, QTD, YTD, 12m, custom; compare mode; channels; regions; collections). `useFilterSync()` keeps the store and `route.query` in sync both ways. Page-level filters live in the same query string.
