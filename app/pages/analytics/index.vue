@@ -9,6 +9,8 @@ import { DEFAULT_COUPON_SORT } from '#shared/utils/default-sort'
 import { CHANNELS, GRANULARITIES, PACK_TYPES, PAYMENT_METHODS } from '#shared/utils/enum-values'
 import { analyticsApi } from '~/services/api/analytics'
 
+definePageMeta({ permission: 'analytics.view' })
+
 const { t } = useI18n()
 useHead({ title: () => t('pages.analytics.title') })
 
@@ -73,8 +75,9 @@ const mixes = computed(() => [
   { key: 'paymentMix', data: paymentMix, colorKeys: PAYMENT_METHODS as readonly string[] },
 ])
 
-// ---- coupons
-const coupons = useApiQuery(signal => analyticsApi.coupons(spec.value, signal), { watch: [spec, lookups], enabled: ready })
+// ---- coupons (marketing.view; the card isn't shown without it, and the API would answer 403)
+const { can } = useCan()
+const coupons = useApiQuery(signal => analyticsApi.coupons(spec.value, signal), { watch: [spec, lookups], enabled: () => ready() && can('marketing.view') })
 const col = createColumnHelper<ServerTableFeatures, CouponPerformanceDto>()
 const columns = computed<ServerColumn<CouponPerformanceDto>[]>(() => [
   col.accessor('code', {
@@ -204,7 +207,7 @@ const table = useServerTable({ columns, result: coupons.data, spec, update, getR
       </div>
 
       <!-- Coupons -->
-      <Card class="gap-4 py-4">
+      <Card v-if="can('marketing.view')" class="gap-4 py-4">
         <CardHeader class="px-4">
           <CardTitle>{{ t('analytics.coupons.title') }}</CardTitle>
           <CardDescription>{{ t('analytics.coupons.description') }}</CardDescription>

@@ -37,7 +37,6 @@
   },
   "roles": {
     "label": "Role",
-    "switchSoon": "Role switching arrives in milestone 5",
     "admin": "Admin",
     "storeManager": "Store Manager",
     "marketing": "Marketing",
@@ -81,10 +80,6 @@
       "description": "We couldn't find the page you asked for.",
       "back": "Back to Overview"
     }
-  },
-  "placeholder": {
-    "title": "Under construction",
-    "body": "This page is built in milestone {milestone} of the plan."
   },
   "common": {
     "close": "Close",
@@ -456,7 +451,8 @@
       "cell": "{permission} for {role}",
       "reset": "Reset changes",
       "localNote": "Edits here are kept in this browser tab only, to show how the matrix works. The demo API stays stateless and keeps enforcing the built-in roles.",
-      "changes": "Unsaved changes: {n}"
+      "changes": "Unsaved changes: {n}",
+      "readOnly": "Your role can view the matrix but not change it."
     }
   },
   "settings": {
@@ -479,5 +475,20 @@
       "seed": "Seed",
       "note": "The data is regenerated at each build with a fixed seed, so the same anchor date always gives the same numbers."
     }
+  },
+  "auth": {
+    "signInAs": "Continue as {role}",
+    "demoNote": "Demo only: pick a role to see what it can access. There are no passwords, and the data is generated.",
+    "roleDescriptions": {
+      "admin": "Everything, including finance figures, customer contact details, users and settings.",
+      "storeManager": "Orders, catalogue, stock and analytics with costs and margins. No customer contact details.",
+      "marketing": "Sales, analytics and campaigns. No costs or margins, no stock, no customer contact details.",
+      "support": "Orders, stock and full customer contact details to help shoppers. No analytics or exports."
+    },
+    "signedInAs": "Signed in as {role}",
+    "switchRole": "Switch role",
+    "signOut": "Sign out",
+    "loginFailed": "Couldn’t sign in",
+    "forbiddenPage": "Your role can’t open that page."
   }
 }

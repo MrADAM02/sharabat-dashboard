@@ -3,6 +3,8 @@
 import { MonitorIcon, MoonIcon, Rows3, Rows4, SunIcon } from '@lucide/vue'
 import { DENSITIES, type Density } from '~/stores/ui'
 
+definePageMeta({ globalFilters: false })
+
 const { t, locale, setLocale } = useI18n()
 useHead({ title: () => t('pages.settings.title') })
 

@@ -5,6 +5,12 @@ import { navSections } from '~/lib/navigation'
 const { t } = useI18n()
 const route = useRoute()
 const { setOpenMobile } = useSidebar()
+const { can } = useCan()
+
+/** Only what the role may open; empty sections disappear. */
+const sections = computed(() => navSections
+  .map(s => ({ ...s, items: s.items.filter(i => !i.permission || can(i.permission)) }))
+  .filter(s => s.items.length))
 
 // shadcn's mobile drawer stays open on navigation; close it so the new page is visible.
 watch(() => route.path, () => setOpenMobile(false))
@@ -27,7 +33,7 @@ function isActive(to: string) {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup v-for="section in navSections" :key="section.labelKey">
+        <SidebarGroup v-for="section in sections" :key="section.labelKey">
           <SidebarGroupLabel>{{ t(section.labelKey) }}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>

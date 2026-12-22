@@ -6,6 +6,8 @@ import { CHANNELS, GRANULARITIES } from '#shared/utils/enum-values'
 import { autoGranularity } from '#shared/utils/granularity'
 import { analyticsApi } from '~/services/api/analytics'
 
+definePageMeta({ permission: 'dashboard.view' })
+
 const { t } = useI18n()
 useHead({ title: () => t('pages.overview.title') })
 

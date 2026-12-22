@@ -8,7 +8,6 @@ import { permissionsFor } from '#shared/utils/permissions'
 import { db } from './db'
 
 export const ROLE_COOKIE = 'sharabat_role'
-export const DEFAULT_ROLE: RoleId = 'admin'
 
 export interface DemoSession extends SessionDto {
   roleId: RoleId
@@ -36,8 +35,10 @@ export function roleFromRequest(event: H3Event): RoleId | undefined | null {
   return isOneOf(ROLE_IDS, raw) ? raw : null
 }
 
+/** The request's session; 401 without one (the auth middleware already refuses most such requests). */
 export function getDemoSession(event: H3Event): DemoSession {
-  return event.context.session ?? sessionFor(DEFAULT_ROLE)
+  if (!event.context.session) throw problem(401, 'Sign in first (POST /api/auth/demo-login).')
+  return event.context.session
 }
 
 /** Throws 403 ProblemDetails unless the session has the permission. Every route calls this. */

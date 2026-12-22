@@ -6,10 +6,12 @@ import type { FilterSpec } from '#shared/types/filter-spec'
 import { serializeFilterSpec } from '#shared/utils/filter-spec-query'
 
 let baseURL = '/api'
+let onUnauthorized: (() => void) | undefined
 
-/** Called once by app/plugins/api.ts with runtimeConfig.public.apiBase. */
-export function configureApi(options: { baseURL: string }) {
+/** Called once by app/plugins/api.ts: base URL, and what to do when a session has ended (401). */
+export function configureApi(options: { baseURL: string, onUnauthorized?: () => void }) {
   baseURL = options.baseURL
+  onUnauthorized = options.onUnauthorized
 }
 
 export class ApiError extends Error {
@@ -40,7 +42,7 @@ export function isAbortError(error: unknown): boolean {
     || (error as { cause?: { name?: string } })?.cause?.name === 'AbortError'
 }
 
-/** Demo role (M5 sets it at login). The future API uses real authentication instead. */
+/** Demo role (the sharabat_role cookie set at login). The future API uses real authentication instead. */
 function demoRole(): string | undefined {
   if (typeof document === 'undefined') return undefined
   return /(?:^|; )sharabat_role=([^;]+)/.exec(document.cookie)?.[1]
@@ -73,7 +75,10 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
   }
   catch (error) {
     if (isAbortError(error)) throw error
-    throw toApiError(error)
+    const apiError = toApiError(error)
+    // A 401 outside the auth endpoints means the session is gone: let the app send the user to sign in.
+    if (apiError.status === 401 && !path.startsWith('/auth/')) onUnauthorized?.()
+    throw apiError
   }
 }
 

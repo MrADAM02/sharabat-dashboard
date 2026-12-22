@@ -10,6 +10,8 @@ import OrderStatusBadge from '~/components/orders/OrderStatusBadge.vue'
 import { ordersApi } from '~/services/api/orders'
 import { DEFAULT_ORDER_SORT } from '#shared/utils/default-sort'
 
+definePageMeta({ permission: 'orders.read' })
+
 const { t } = useI18n()
 useHead({ title: () => t('pages.orders.title') })
 
@@ -122,22 +124,24 @@ async function exportAs(format: 'csv' | 'xlsx') {
   <div class="space-y-6">
     <PageHeader :title="t('pages.orders.title')" :description="t('pages.orders.description')">
       <template #actions>
-        <DropdownMenu>
-          <DropdownMenuTrigger as-child>
-            <Button variant="outline" :disabled="!lookups || !!exporter.busy.value">
-              <Download data-icon="inline-start" aria-hidden="true" />
-              {{ exporter.busy.value ? t('orders.exporting') : t('orders.export') }}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem @select="exportAs('csv')">
-              <FileText aria-hidden="true" /> {{ t('orders.exportCsv') }}
-            </DropdownMenuItem>
-            <DropdownMenuItem @select="exportAs('xlsx')">
-              <FileSpreadsheet aria-hidden="true" /> {{ t('orders.exportXlsx') }}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div v-can="'orders.export'">
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button variant="outline" :disabled="!lookups || !!exporter.busy.value">
+                <Download data-icon="inline-start" aria-hidden="true" />
+                {{ exporter.busy.value ? t('orders.exporting') : t('orders.export') }}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem @select="exportAs('csv')">
+                <FileText aria-hidden="true" /> {{ t('orders.exportCsv') }}
+              </DropdownMenuItem>
+              <DropdownMenuItem @select="exportAs('xlsx')">
+                <FileSpreadsheet aria-hidden="true" /> {{ t('orders.exportXlsx') }}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </template>
     </PageHeader>
 

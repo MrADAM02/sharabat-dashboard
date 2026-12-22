@@ -14,7 +14,7 @@ export interface NavItem {
   to: string
   labelKey: string
   icon: Component
-  /** Required permission. The sidebar hides the item without it (enforced from M5). */
+  /** Required permission: the sidebar hides the item without it (the page's meta says the same). */
   permission?: Permission
 }
 

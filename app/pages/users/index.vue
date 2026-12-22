@@ -5,12 +5,15 @@ import { Info, RotateCcw } from '@lucide/vue'
 import type { UserDto } from '#shared/types/dto/access'
 import { accessApi } from '~/services/api/access'
 
+definePageMeta({ permission: 'users.read', globalFilters: false })
+
 const { t } = useI18n()
 useHead({ title: () => t('pages.users.title') })
 
 const { text } = useLookups()
 const { relative, number } = useFormat()
 const access = useAccessStore()
+const { can } = useCan()
 
 const users = useApiQuery(signal => accessApi.users(signal), { watch: [] })
 const matrix = useApiQuery(
@@ -88,7 +91,7 @@ const STATUS_DOT: Record<UserDto['status'], string> = { active: 'bg-success', in
         <CardTitle>{{ t('users.matrix.title') }}</CardTitle>
         <CardDescription>{{ t('users.matrix.description') }}</CardDescription>
         <CardAction>
-          <Button variant="outline" size="sm" :disabled="!access.changeCount" @click="access.reset()">
+          <Button v-if="can('users.manage')" variant="outline" size="sm" :disabled="!access.changeCount" @click="access.reset()">
             <RotateCcw data-icon="inline-start" aria-hidden="true" />
             {{ t('users.matrix.reset') }}
           </Button>
@@ -98,7 +101,7 @@ const STATUS_DOT: Record<UserDto['status'], string> = { active: 'bg-success', in
         <div role="note" class="flex items-start gap-3 rounded-lg border border-mustard/60 bg-mustard/10 p-3 text-sm">
           <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>
-            {{ t('users.matrix.localNote') }}
+            {{ can('users.manage') ? t('users.matrix.localNote') : t('users.matrix.readOnly') }}
             <span v-if="access.changeCount" class="font-medium">{{ t('users.matrix.changes', { n: number(access.changeCount) }) }}</span>
           </p>
         </div>
@@ -106,7 +109,7 @@ const STATUS_DOT: Record<UserDto['status'], string> = { active: 'bg-success', in
         <div v-else-if="!matrix.data.value" class="space-y-2" aria-hidden="true">
           <Skeleton v-for="i in 8" :key="i" class="h-9 w-full" />
         </div>
-        <PermissionMatrix v-else :groups="matrix.data.value.groups" :roles="matrix.data.value.roles" />
+        <PermissionMatrix v-else :groups="matrix.data.value.groups" :roles="matrix.data.value.roles" :editable="can('users.manage')" />
       </CardContent>
     </Card>
   </div>

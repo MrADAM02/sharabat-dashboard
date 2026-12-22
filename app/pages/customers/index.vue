@@ -13,6 +13,8 @@ import SegmentBadge from '~/components/customers/SegmentBadge.vue'
 import { analyticsApi } from '~/services/api/analytics'
 import { customersApi } from '~/services/api/customers'
 
+definePageMeta({ permission: 'customers.read' })
+
 const { t } = useI18n()
 useHead({ title: () => t('pages.customers.title') })
 

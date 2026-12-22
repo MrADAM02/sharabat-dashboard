@@ -3,7 +3,8 @@
 // marked so it's clear what differs from the built-in map.
 import type { PermissionGroupDto, RoleDto } from '#shared/types/dto/access'
 
-defineProps<{ groups: PermissionGroupDto[], roles: RoleDto[] }>()
+/** editable: the session has users.manage; otherwise the matrix is read-only. */
+defineProps<{ groups: PermissionGroupDto[], roles: RoleDto[], editable: boolean }>()
 const { t } = useI18n()
 const { text } = useLookups()
 const access = useAccessStore()
@@ -34,7 +35,8 @@ const access = useAccessStore()
           <td v-for="role in roles" :key="role.id" class="px-2 py-2 text-center" :class="access.changed(role.id, perm.key) ? 'bg-mustard/20' : ''">
             <input
               type="checkbox"
-              class="size-4 cursor-pointer accent-primary"
+              class="size-4 accent-primary enabled:cursor-pointer"
+              :disabled="!editable"
               :checked="access.has(role.id, perm.key)"
               :aria-label="t('users.matrix.cell', { role: text(role.name), permission: text(perm.name) })"
               @change="access.toggle(role.id, perm.key)"

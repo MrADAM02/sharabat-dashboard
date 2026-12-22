@@ -2,6 +2,8 @@
 // Products & Inventory: two tabs (?tab=inventory), one product drawer (?product=).
 import ProductDetailSheet from '~/components/products/ProductDetailSheet.vue'
 
+definePageMeta({ permission: 'products.read' })
+
 const { t } = useI18n()
 useHead({ title: () => t('pages.products.title') })
 
@@ -10,8 +12,10 @@ const { error: lookupsError, data: lookups, load: loadLookups } = useLookups()
 const { update, setPageParam } = useFilterSpec()
 loadLookups().catch(() => {})
 
+const { can } = useCan()
 type Tab = 'products' | 'inventory'
-const tab = computed<Tab>(() => (route.query.tab === 'inventory' ? 'inventory' : 'products'))
+/** Inventory needs inventory.read; without it the tab is not offered (and ?tab=inventory is ignored). */
+const tab = computed<Tab>(() => (route.query.tab === 'inventory' && can('inventory.read') ? 'inventory' : 'products'))
 
 /** Each tab has its own page-level filters and sort, so switching resets them. */
 async function setTab(value: string | number) {
@@ -36,14 +40,14 @@ const openProduct = (id: string) => setPageParam('product', id)
         <TabsTrigger value="products">
           {{ t('products.tabs.products') }}
         </TabsTrigger>
-        <TabsTrigger value="inventory">
+        <TabsTrigger v-if="can('inventory.read')" value="inventory">
           {{ t('products.tabs.inventory') }}
         </TabsTrigger>
       </TabsList>
       <TabsContent value="products" class="mt-4">
         <ProductsTab @open="openProduct" />
       </TabsContent>
-      <TabsContent value="inventory" class="mt-4">
+      <TabsContent v-if="can('inventory.read')" value="inventory" class="mt-4">
         <InventoryTab @open="openProduct" />
       </TabsContent>
     </Tabs>

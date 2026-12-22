@@ -49,6 +49,14 @@ Before calling work done, run `pnpm lint && pnpm lint:rtl && pnpm typecheck && p
   - without `customers.pii`, phone and address are masked and email is dropped
   - `redact()` is for customer and order data; staff e-mails in `/api/users` are not customer PII
 - Hiding a button is a UX choice; the API must also refuse.
+- Client side:
+  - `useAuthStore()` holds the `SessionDto`; `useCan()` gives `can()`.
+  - `middleware/auth.global.ts` sends signed-out users to `/login?redirect=…` and checks `definePageMeta({ permission })`. Without the permission, the user lands on the Overview with a toast.
+  - `v-can` hides with an inline `display: none !important` and follows role switches. Use `v-if="can(…)"` when the content must not mount or fetch (a tab, a card that calls an endpoint).
+- Sessions:
+  - Every `/api` route except `/auth/demo-login`, `/auth/logout` and `/lookups` answers 401 without a session.
+  - A 401 from the API client clears the session and opens the login page.
+  - Signing in (or switching role) bumps `auth.generation`, which is part of the `<NuxtPage>` key, so the page remounts and refetches.
 
 ## RTL / i18n
 - Arabic is the default locale (`dir="rtl"`); English is LTR. Every UI string goes through i18n, and both `i18n/locales/ar.json` and `en.json` must have every key.
@@ -119,6 +127,7 @@ Use the semantic tokens in `app/assets/css/main.css`; don't scatter hex values t
 - Navigation lives in `app/lib/navigation.ts`, with the required permission next to each item.
 - Pinia stores: `filters` (global FilterSpec ↔ URL via `useFilterSync()`), `auth` (session + permissions), `realtime`, `ui` (density → `<html data-density>`, localStorage), `access` (the local, unsaved permission-matrix draft). Filter state that should survive a reload belongs in the URL query, not in local state.
 - Default sorts of list endpoints live in `shared/utils/default-sort.ts`, used by the server and as `defaultSort` of `useServerTable()`.
+- Pages without global filters set `definePageMeta({ globalFilters: false })` (login, users, settings), so filter sync neither adds the keys there nor forgets them.
 - Global filters (`GLOBAL_FILTER_GROUPS` in `filter-spec-query.ts`: range, compare, channels, regions, collections) are still URL query keys. The `filters` store remembers the current page's global keys, and `useFilterSync()` (installed by `plugins/filter-sync.client.ts`) adds them to any navigation whose target doesn't set that group. So a sidebar link to `/orders` keeps the Overview's range. Pages render `<GlobalFilterBar>` (`:compare="false"` where comparison means nothing) and keep page-level filters (status, payment, city, coupon, search) of their own.
 - Every data view has loading (skeleton), empty and error (retry) states (`<DataTable>`, `<EmptyState>`, `<ErrorState>`).
 - Data loading: services in `app/services/api/*` + `useApiQuery()` (keeps previous data, aborts stale requests). Reference data via `useLookups()` (`label(list, code)`, `text(localized)`). Pages read and write FilterSpec with `useFilterSpec()` (URL is the source of truth; page-owned keys like `?order=` go through `setPageParam`). Server tables use `useServerTable()` + `<DataTable>` (TanStack Table v9, manual sorting/paging).

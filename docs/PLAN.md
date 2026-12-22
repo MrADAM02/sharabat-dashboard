@@ -246,7 +246,7 @@ export type ActivityItemDto = RealtimeEvent                            // GET /a
 ### Endpoints (all GET take FilterSpec query params)
 | Route | Returns | Permission |
 |---|---|---|
-| `POST /api/auth/demo-login` `{ roleId }` · `GET /api/auth/session` | `SessionDto` | — |
+| `POST /api/auth/demo-login` `{ roleId }` · `GET /api/auth/session` · `POST /api/auth/logout` (204) | `SessionDto` | — (session: signed in) |
 | `GET /api/lookups` | `LookupsDto` | — |
 | `GET /api/analytics/kpis` | `KpiSummaryDto` | dashboard.view |
 | `GET /api/analytics/timeseries?metric=&splitBy=` | `TimeSeriesDto` | dashboard.view |
@@ -260,6 +260,8 @@ export type ActivityItemDto = RealtimeEvent                            // GET /a
 | `GET /api/inventory` · `/api/inventory/alerts` | `PagedResult<InventoryRowDto>` · low/out rows | inventory.read |
 | `GET /api/customers` · `/api/customers/{id}` · `/api/customers/segments` · `/api/customers/cohorts` | paged · detail · `CustomerSegmentDto[]` · `CohortRowDto[]` | customers.read |
 | `GET /api/users` · `/api/roles` · `/api/permissions` | `UserDto[]` · `RoleDto[]` · `PermissionGroupDto[]` | users.read |
+
+Without a session every route except demo-login, logout and lookups answers **401** ProblemDetails (the future API's unauthenticated response); a missing permission is **403**.
 
 Frontend service functions use **relative paths** (`/orders`). `runtimeConfig.public.apiBase` is `/api` today and becomes the .NET base URL later, so pages never change.
 
@@ -387,6 +389,22 @@ Changes made during M4:
 - `useCan()`/`can(perm)` and a `v-can="'orders.export'"` directive (removes the element). Route middleware reads `definePageMeta({ permission })`. The sidebar hides items the role can't access. Server checks remain the real authority.
 
 **Acceptance:** Support sees unmasked customer phones (it has customers.pii), gets no export button, and has no Analytics in the nav; calling `/api/orders/export` directly with the Support role returns a 403 ProblemDetails. Marketing has no cost/margin fields anywhere, including the network payloads (verified in a test on `redact`). Code never checks `roleId`; a grep for `roleId ===` in `app/` finds nothing.
+
+**Status (2026-12-22): done, not yet deployed.** Verified with Playwright on the production build under `wrangler dev`, signing in as each role.
+- **Signed out:** a deep link goes to `/login?redirect=…` and comes back after sign-in. Signing out makes the API answer 401.
+- **Support:** unmasked phones, no export button, nav without Analytics and Users. `/analytics` redirects to the Overview with a toast. `GET /api/orders/export` → 403 ProblemDetails.
+- **Marketing:** masked phones and no Inventory tab (`?tab=inventory` is ignored, and no inventory request is made). Coupons are shown. No finance key in any API response captured while browsing.
+- **Store Manager:** finance fields present, no coupons card (no marketing.view), read-only permission matrix.
+- **Admin:** everything, editable matrix.
+- **Role switch** in the top bar: re-login, the page remounts and refetches with the new role, and a page the new role can't open goes to the Overview.
+- **Tests:** a Vitest test runs every M3–M4 payload through `redact()` per role. `grep "roleId ===" app/` finds nothing.
+- axe: login page clean in both directions.
+
+Changes made during M5:
+- No session means 401 (previously the API defaulted to admin). `POST /api/auth/logout` was added.
+- `v-can` hides with `display: none !important` rather than detaching the node, which would break Vue's patching of siblings. Content that must not fetch uses `v-if="can(…)"`.
+- Pages without global filters (`globalFilters: false` meta) no longer reset the remembered range, so Orders → Settings → Orders keeps it.
+- Role descriptions on the login page come from i18n, since `/api/roles` needs users.read and so isn't available before sign-in.
 
 ### M6 — Real-time, polish, deploy
 - `realtime/transport.ts` interface (`start`, `stop`, `on(event, handler)`, `off`) mirroring SignalR's `HubConnection`. `simulator.ts` uses a seeded PRNG plus lookups (no faker in the client) and Poisson arrivals at ~1 event per 5 s. `useRealtime()` exposes events, `isLive` and `toggle()`. `signalr.ts` is a stub documenting the `@microsoft/signalr` dynamic import for later.
