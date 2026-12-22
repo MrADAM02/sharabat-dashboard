@@ -390,7 +390,7 @@ Changes made during M4:
 
 **Acceptance:** Support sees unmasked customer phones (it has customers.pii), gets no export button, and has no Analytics in the nav; calling `/api/orders/export` directly with the Support role returns a 403 ProblemDetails. Marketing has no cost/margin fields anywhere, including the network payloads (verified in a test on `redact`). Code never checks `roleId`; a grep for `roleId ===` in `app/` finds nothing.
 
-**Status (2026-12-22): done, not yet deployed.** Verified with Playwright on the production build under `wrangler dev`, signing in as each role.
+**Status (2026-12-22): done and deployed** (commit 1c855b8, Worker version bd241d56). Verified with Playwright on the production build under `wrangler dev`, signing in as each role.
 - **Signed out:** a deep link goes to `/login?redirect=…` and comes back after sign-in. Signing out makes the API answer 401.
 - **Support:** unmasked phones, no export button, nav without Analytics and Users. `/analytics` redirects to the Overview with a toast. `GET /api/orders/export` → 403 ProblemDetails.
 - **Marketing:** masked phones and no Inventory tab (`?tab=inventory` is ignored, and no inventory request is made). Coupons are shown. No finance key in any API response captured while browsing.
@@ -413,6 +413,38 @@ Changes made during M5:
 - Playwright smoke tests: login as each role, switch ar/en, filter orders, open the drawer, export. A GitHub Actions workflow runs lint, typecheck and tests, and a **weekly cron** runs seed → build → `wrangler deploy`, keeping the window current.
 
 **Acceptance:** In live mode, the Overview KPIs and feed update within a few seconds and stop when paused. Swapping in a different transport requires no page changes (proved by a unit test with a fake transport). Lighthouse on Overview: performance ≥ 90 and accessibility ≥ 95. Initial JS ≤ 250 KB gzipped, excluding the lazy ECharts and XLSX chunks. A clean production deploy runs from CI.
+
+**Status (2026-12-23): done, not yet deployed.**
+- **Real-time:** `transport.ts` → `hub.ts` → `stores/realtime.ts` → `useRealtime()`. Verified with Playwright on the production build:
+  - Live mode adds matching orders to the Overview KPIs (count-up) and prepends events to the feed within seconds. Large orders toast.
+  - Pause stops updates and survives a reload.
+  - A hidden tab queues events and delivers them as one batch, without toasts, when it becomes visible.
+  - Marketing never sees stock events.
+- **Unit tests** (`tests/unit/realtime.test.ts`):
+  - The same consumer code runs on a fake transport and on the simulator.
+  - Simulator determinism, mean gap ≈ 5 s, consistent payloads, and the role's redaction kept.
+  - Filter matching, and KPI folding.
+- **Polish:**
+  - Empty states use a brand-shape illustration (`EmptyIllustration.vue`).
+  - Global `:focus-visible` ring for elements without their own; global `prefers-reduced-motion` rule (charts and KPI count-ups also check it in code).
+  - Every page sets a title (`Title · Sharabat Admin`); a branded SPA splash covers the time before mount.
+- **Playwright smoke tests** (`pnpm test:e2e`, 11 tests): sign-in per role with nav and redirect checks, ar ⇄ en (`dir`/`lang`, persists), order status + channel filters in the URL, order drawer, CSV export with BOM, Support export → 403, live toggle.
+- **CI:** `.github/workflows/ci.yml` (checks, then build + e2e) and `deploy.yml` (weekly cron + manual; needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets).
+- **Bundle** (gzipped JS downloaded per page, signed in, after data renders):
+  - Overview 238 KB before charts, plus the 68 KB Chart.js chunk that loads with the data (306 in all).
+  - Orders 246, Products 239, Customers 237, Users 220, Settings 210, Analytics 463 (with ECharts 160 and Chart.js 68).
+  - Trims made: the i18n message compiler is dropped (locale files are precompiled); vue-sonner loads with the first toast (`notify`); filter checklists load when their popover opens.
+- **Lighthouse on Overview** (local `wrangler dev`, no compression):
+  - Desktop: performance 93, accessibility 100, best practices 100.
+  - Mobile preset: performance 67, accessibility 100, best practices 100. Mobile is bound by SPA boot under 4× CPU throttling plus the mock API's 150–450 ms latency.
+
+Changes and open items:
+- The simulator builds events from `/api/activity` and `/api/inventory/alerts` instead of lookups alone. Lookups have no products or customers, and the API data is already redacted for the role.
+- Toasts only for large orders (≥ 300 SAR) and stock alerts; one toast per order would be noise at 1 event per 5 s.
+- Live orders update revenue, orders, units and AOV. New customers and return rate wait for the next fetch. With a collections/packTypes filter, live orders aren't counted (the event has no lines).
+- `changePct` moved to `shared/utils/change-pct.ts` (used by the server and the live KPIs).
+- **Open:** Chart.js keeps the Overview over 250 KB once charts load. Replacing its two charts with SVG would fix that, but it changes a locked stack decision, so that's the user's call.
+- **Open:** full-range ("All time") analytics still cost 12–19 ms CPU on the deployed Worker (see M4). The default 30-day views are within budget.
 
 ---
 

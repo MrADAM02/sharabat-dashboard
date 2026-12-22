@@ -94,6 +94,8 @@ export default defineNuxtConfig({
     // Arabic is the default for everyone; the user's explicit choice is persisted by
     // app/plugins/locale-persist.client.ts (browser-language detection would override 'ar').
     detectBrowserLanguage: false,
+    // Locale files are precompiled at build time, so the runtime message compiler is not shipped.
+    bundle: { dropMessageCompiler: true },
   },
 
   eslint: {

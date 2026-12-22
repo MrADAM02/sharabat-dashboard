@@ -3,7 +3,7 @@
 // keeps the SessionDto. Then back to where the user was going (?redirect=) or the Overview.
 import { HeadsetIcon, LoaderCircleIcon, MegaphoneIcon, ShieldCheckIcon, StoreIcon } from '@lucide/vue'
 import type { Component } from 'vue'
-import { toast } from 'vue-sonner'
+import { notify } from '~/lib/notify'
 import type { RoleId } from '#shared/types/enums'
 import { ROLE_IDS } from '#shared/utils/enum-values'
 
@@ -32,7 +32,7 @@ async function signIn(roleId: RoleId) {
     await navigateTo(redirect.value, { replace: true })
   }
   catch (e) {
-    toast.error(t('auth.loginFailed'), { description: (e as Error).message })
+    notify.error(t('auth.loginFailed'), { description: (e as Error).message })
   }
   finally {
     pending.value = null

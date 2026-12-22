@@ -12,6 +12,7 @@ import type { FilterSpec } from '#shared/types/filter-spec'
 import type { IsoDate, Money, PagedResult } from '#shared/types/common'
 import { CHANNELS, COLLECTIONS, CUSTOMER_SEGMENTS, ORDER_STATUSES, PACK_TYPES, PAYMENT_METHODS } from '#shared/utils/enum-values'
 import { DEFAULT_COUPON_SORT } from '#shared/utils/default-sort'
+import { changePct } from '#shared/utils/change-pct'
 import { autoGranularity } from '#shared/utils/granularity'
 import { halalasToSar } from '#shared/utils/money'
 import { dayToIsoDate, daysInRange, isoDateToDay, monthStartDay, weekStartDay, addDays } from '#shared/utils/riyadh-time'
@@ -212,12 +213,6 @@ function metricValue(a: Accs, b: number, metric: Metric): number {
 
 export function isAdditive(metric: Metric): boolean {
   return metric !== 'aov' && metric !== 'returnRate'
-}
-
-/** Percentage change (12.5 = +12.5 %), 1 dp; null without a comparable, non-zero previous value. */
-export function changePct(value: number, previous: number | null): number | null {
-  if (previous === null || previous === 0) return null
-  return Math.round(((value - previous) / Math.abs(previous)) * 1000) / 10
 }
 
 function inRange(spec: FilterSpec, range: DateRange): FilterSpec {

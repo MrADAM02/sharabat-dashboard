@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import { SearchX } from '@lucide/vue'
-
 defineProps<{ title: string, body?: string }>()
 </script>
 
 <template>
-  <div class="flex flex-col items-center justify-center gap-3 py-14 text-center">
-    <div class="rounded-full bg-muted p-3">
-      <SearchX class="size-6 text-muted-foreground" aria-hidden="true" />
-    </div>
+  <div class="flex flex-col items-center justify-center gap-3 py-12 text-center">
+    <EmptyIllustration />
     <div class="space-y-1">
       <p class="font-medium">
         {{ title }}

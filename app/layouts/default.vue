@@ -11,6 +11,7 @@ const { t } = useI18n()
       {{ t('app.skipToContent') }}
     </a>
     <AppSidebar />
+    <RealtimeNotifier />
     <SidebarInset class="min-w-0">
       <AppTopbar />
       <main id="main" class="flex-1 px-4 py-6 md:px-6">

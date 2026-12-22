@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Faceted filter button: a popover with a searchable checklist. `single` makes it a one-value picker.
-import { Check, CirclePlus } from '@lucide/vue'
+import { CirclePlus } from '@lucide/vue'
 
 export interface FilterOption { value: string, label: string, hint?: string }
 
@@ -51,33 +51,17 @@ function toggle(value: string) {
       </Button>
     </PopoverTrigger>
     <PopoverContent class="w-60 p-0" align="start">
-      <Command>
-        <CommandInput v-if="searchable" :placeholder="t('filters.searchIn', { name: label })" />
-        <CommandList>
-          <CommandEmpty>{{ t('filters.noMatches') }}</CommandEmpty>
-          <CommandGroup>
-            <CommandItem v-for="option in options" :key="option.value" :value="option.value" @select.prevent="toggle(option.value)">
-              <span
-                class="flex size-4 shrink-0 items-center justify-center border border-primary"
-                :class="[single ? 'rounded-full' : 'rounded-sm', selected.has(option.value) ? 'bg-primary text-primary-foreground' : 'opacity-60']"
-                aria-hidden="true"
-              >
-                <Check v-if="selected.has(option.value)" class="size-3" />
-              </span>
-              <span class="truncate">{{ option.label }}</span>
-              <span v-if="option.hint" class="ms-auto ps-2 text-xs text-muted-foreground">{{ option.hint }}</span>
-            </CommandItem>
-          </CommandGroup>
-        </CommandList>
-        <template v-if="modelValue.length">
-          <CommandSeparator />
-          <div class="p-1">
-            <Button variant="ghost" size="sm" class="w-full justify-center" @click="emit('update:modelValue', []); open = false">
-              {{ t('filters.clear') }}
-            </Button>
-          </div>
-        </template>
-      </Command>
+      <!-- The checklist (reka Command/Listbox) loads when the popover first opens. -->
+      <LazyFilterChecklist
+        :label="label"
+        :options="options"
+        :selected="selected"
+        :single="single"
+        :searchable="searchable"
+        :has-value="modelValue.length > 0"
+        @toggle="toggle"
+        @clear="emit('update:modelValue', []); open = false"
+      />
     </PopoverContent>
   </Popover>
 </template>

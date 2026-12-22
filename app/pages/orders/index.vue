@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Download, FileSpreadsheet, FileText, Search, X } from '@lucide/vue'
 import { createColumnHelper } from '@tanstack/vue-table'
-import { toast } from 'vue-sonner'
+import { notify } from '~/lib/notify'
 import type { OrderListItemDto } from '#shared/types/dto/orders'
 import type { OrderStatus } from '#shared/types/enums'
 import type { FilterSpec } from '#shared/types/filter-spec'
@@ -112,10 +112,10 @@ const exporter = useOrderExport()
 async function exportAs(format: 'csv' | 'xlsx') {
   try {
     const count = await exporter.run(format, spec.value)
-    toast.success(t('orders.exported', { count: number(count) }))
+    notify.success(t('orders.exported', { count: number(count) }))
   }
   catch (e) {
-    toast.error(t('orders.exportFailed'), { description: (e as Error).message })
+    notify.error(t('orders.exportFailed'), { description: (e as Error).message })
   }
 }
 </script>

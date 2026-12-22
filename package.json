@@ -2,6 +2,7 @@
   "name": "sharabat-admin",
   "type": "module",
   "private": true,
+  "packageManager": "pnpm@12.15.0",
   "engines": {
     "node": ">=22"
   },
@@ -16,6 +17,7 @@
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "postinstall": "nuxt prepare"
   },
   "dependencies": {

@@ -7,7 +7,7 @@ The full plan, milestones and acceptance criteria are in [docs/PLAN.md](docs/PLA
 ## Stack
 - Nuxt (latest stable, `app/` srcDir), TypeScript strict, **`ssr: false`** (SPA; Nitro is only for `/api`)
 - Cloudflare **Workers + static assets**: Nitro preset `cloudflare-module`, deployed with `wrangler deploy`. Must stay within the **Free plan**: 10 ms CPU per request, 3 MB gzipped bundle.
-- shadcn-vue (Reka UI) + Tailwind v4 (`@tailwindcss/vite`), **`@lucide/vue`** icons (`lucide-vue-next` is deprecated), vue-sonner. Class merging uses shadcn's `cn` package (`import { cn } from 'cn'`), not clsx/tailwind-merge.
+- shadcn-vue (Reka UI) + Tailwind v4 (`@tailwindcss/vite`), **`@lucide/vue`** icons (`lucide-vue-next` is deprecated), vue-sonner (always through `notify` from `app/lib/notify.ts`, never `toast` directly, so the library stays out of the entry chunk). Class merging uses shadcn's `cn` package (`import { cn } from 'cn'`), not clsx/tailwind-merge.
 - TanStack Table, Chart.js + vue-chartjs, ECharts (core build, **lazy-loaded, Analytics map only**)
 - Pinia, VueUse, @nuxtjs/i18n (ar default + en), @nuxtjs/color-mode, @nuxt/fonts
 - write-excel-file (dynamic import), @faker-js/faker (**seed script only**)
@@ -23,7 +23,7 @@ The full plan, milestones and acceptance criteria are in [docs/PLAN.md](docs/PLA
 | `pnpm build` | seed, then production build to `.output/` |
 | `pnpm preview` | serve the **existing** `.output/` under `wrangler dev` (workerd, :8787); run `pnpm build` first |
 | `pnpm lint` · `pnpm lint:rtl` · `pnpm typecheck` | ESLint · physical-direction class check · vue-tsc |
-| `pnpm test` · `pnpm test:e2e` | Vitest unit tests (`tests/unit/`, no Nuxt runtime) · (M6) Playwright smoke tests |
+| `pnpm test` · `pnpm test:e2e` | Vitest unit tests (`tests/unit/`, no Nuxt runtime) · Playwright smoke tests (`tests/e2e/`) against the **existing** `.output/` under wrangler dev on :3060 with no latency; run `pnpm build` first (`E2E_BASE_URL` targets another server) |
 | `pnpm deploy` | build + `wrangler deploy` (needs `wrangler login`) |
 
 Before calling work done, run `pnpm lint && pnpm lint:rtl && pnpm typecheck && pnpm test`. `typecheck` also covers `scripts/` and `tests/` (`tsconfig.tools.json`).
@@ -115,7 +115,12 @@ Use the semantic tokens in `app/assets/css/main.css`; don't scatter hex values t
 
 ## Real-time
 - `useRealtime()` sits on a `RealtimeTransport` interface (`app/realtime/transport.ts`). Today that's the simulator; later SignalR. Event names (`order.created`, `order.shipped`, `stock.low`) and payloads (`shared/types/realtime.ts`) must match the future hub. Pages only use `useRealtime()`, never a transport directly.
-- Toasts and feed items respect permissions (e.g. `stock.low` needs `inventory.read`). Respect `prefers-reduced-motion` for animated KPIs.
+- Layers: `transport.ts` (interface + `createEmitter`) → `hub.ts` (pure core: recent events, live/paused, hidden-tab queue, fan-out; imports only `vue`, unit-tested with a fake transport) → `stores/realtime.ts` (the only place that picks the transport; new hub per sign-in) → `useRealtime()` (`events`, `isLive`, `toggle`, `on(type, handler)` that unsubscribes with the component).
+- The simulator builds events from a pool of real API data (`/api/activity`, `/api/inventory/alerts`), which the server has already redacted for the role, so simulated events never carry fields the role can't see. Don't generate payload fields client-side that the server would redact.
+- While the tab is hidden, the hub queues events and delivers them as one batch on return (`meta.batched`: no toasts, no per-event animation). The simulator also slows down 6×.
+- Toasts and feed items respect permissions: the store drops `stock.low` without `inventory.read`. Toasts (`layout/RealtimeNotifier.vue`) are for large orders (≥ 300 SAR) and stock alerts only.
+- Overview KPIs: live orders that match the filters (`app/realtime/live-kpis.ts`) are added to revenue, orders, units and AOV until the next fetch. With a collections/packTypes filter they aren't counted, because the event has no lines. The count-up (`useTransition`) jumps instead of animating when a fetch replaces the base, or with `prefers-reduced-motion`.
+- The live/paused choice is in localStorage (`sharabat-live`, default live). E2E tests set it to `false` so toasts don't cover controls.
 
 ## Dependencies
 - Lean first. **Ask before adding any client dependency over ~30 KB gzipped.** Heavy libraries (ECharts, write-excel-file, a future `@microsoft/signalr`) load only through dynamic `import()` / `defineAsyncComponent`.
@@ -131,4 +136,7 @@ Use the semantic tokens in `app/assets/css/main.css`; don't scatter hex values t
 - Global filters (`GLOBAL_FILTER_GROUPS` in `filter-spec-query.ts`: range, compare, channels, regions, collections) are still URL query keys. The `filters` store remembers the current page's global keys, and `useFilterSync()` (installed by `plugins/filter-sync.client.ts`) adds them to any navigation whose target doesn't set that group. So a sidebar link to `/orders` keeps the Overview's range. Pages render `<GlobalFilterBar>` (`:compare="false"` where comparison means nothing) and keep page-level filters (status, payment, city, coupon, search) of their own.
 - Every data view has loading (skeleton), empty and error (retry) states (`<DataTable>`, `<EmptyState>`, `<ErrorState>`).
 - Data loading: services in `app/services/api/*` + `useApiQuery()` (keeps previous data, aborts stale requests). Reference data via `useLookups()` (`label(list, code)`, `text(localized)`). Pages read and write FilterSpec with `useFilterSpec()` (URL is the source of truth; page-owned keys like `?order=` go through `setPageParam`). Server tables use `useServerTable()` + `<DataTable>` (TanStack Table v9, manual sorting/paging).
-- Tests: query engine, FilterSpec round-trip, redaction, Riyadh bucketing and cross-widget totals get Vitest unit tests in `tests/unit/`. When fixing a bug in any of them, add a test that reproduces it.
+- Tests: query engine, FilterSpec round-trip, redaction, Riyadh bucketing, cross-widget totals and the realtime hub/simulator get Vitest unit tests in `tests/unit/` (`~` resolves to `app/` there; only import pure `app/` modules). When fixing a bug in any of them, add a test that reproduces it. User flows get a Playwright smoke test in `tests/e2e/`.
+- CI (`.github/workflows/ci.yml`): lint, lint:rtl, typecheck, unit tests, then build + e2e. `deploy.yml` deploys weekly (Sunday 00:00 UTC) and on demand, with the `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` repository secrets. Never commit tokens.
+- Bundle: Overview/Orders/Products/Customers stay ≤ 250 KB gzipped before charts. Keep popover bodies lazy (`<LazyFilterChecklist>`, `<LazyRangeCalendar>`) and heavy libraries out of the entry chunk. `i18n.bundle.dropMessageCompiler` is on: messages must come from the locale JSON files (precompiled), not runtime strings passed to `t()`.
+- `app/spa-loading-template.html` is the splash shown before the SPA mounts (first paint without JS). Keep it tiny and in step with the page background tokens.

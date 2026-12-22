@@ -2,7 +2,7 @@
 // Who is signed in, and a quick switch between the four demo roles (re-login + refetch). The role id
 // is only a value to sign in with; what the UI shows is decided by permissions (can()).
 import { LogOutIcon, UserRoundIcon } from '@lucide/vue'
-import { toast } from 'vue-sonner'
+import { notify } from '~/lib/notify'
 import type { RoleId } from '#shared/types/enums'
 import { isOneOf, ROLE_IDS } from '#shared/utils/enum-values'
 
@@ -20,16 +20,16 @@ async function switchTo(value: unknown) {
   busy.value = true
   try {
     await auth.login(roleId)
-    toast.success(t('auth.signedInAs', { role: t(`roles.${roleId}`) }))
+    notify.success(t('auth.signedInAs', { role: t(`roles.${roleId}`) }))
     // The open page may not be allowed for the new role.
     const permission = route.meta.permission
     if (permission && !auth.can(permission)) {
-      toast.error(t('auth.forbiddenPage'))
+      notify.error(t('auth.forbiddenPage'))
       await navigateTo('/', { replace: true })
     }
   }
   catch (e) {
-    toast.error(t('auth.loginFailed'), { description: (e as Error).message })
+    notify.error(t('auth.loginFailed'), { description: (e as Error).message })
   }
   finally {
     busy.value = false

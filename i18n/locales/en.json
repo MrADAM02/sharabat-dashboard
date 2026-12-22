@@ -23,7 +23,9 @@
     "toggleSidebar": "Toggle sidebar",
     "live": "Live",
     "paused": "Paused",
-    "liveSoon": "Live updates arrive in milestone 6"
+    "liveUpdates": "Live updates",
+    "pauseLive": "Pause live updates",
+    "resumeLive": "Resume live updates"
   },
   "locale": {
     "switchTo": "العربية",
@@ -490,5 +492,9 @@
     "signOut": "Sign out",
     "loginFailed": "Couldn’t sign in",
     "forbiddenPage": "Your role can’t open that page."
+  },
+  "realtime": {
+    "largeOrder": "Large order",
+    "stockAlert": "Stock alert"
   }
 }

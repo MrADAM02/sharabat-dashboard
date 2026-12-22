@@ -168,6 +168,12 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
 
+  /* A visible keyboard focus ring on anything focusable that doesn't style its own. */
+  :where(a, button, [tabindex], summary):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
   /* Arabic script needs a little more line height than Latin. */
   html[lang^="ar"] body {
     line-height: 1.65;
@@ -181,4 +187,16 @@ html[data-density="compact"] [data-slot="table-cell"] {
 
 html[data-density="compact"] [data-slot="table-head"] {
   height: 2rem;
+}
+
+/* Reduced motion: no animations or transitions anywhere (charts and KPI count-ups check it in code). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

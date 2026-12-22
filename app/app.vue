@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ConfigProvider } from 'reka-ui'
-import { Toaster } from '@/components/ui/sonner'
-import 'vue-sonner/style.css'
+import { toasterRequested } from '~/lib/notify'
 
 const { t, locale, localeProperties } = useI18n()
 const auth = useAuthStore()
@@ -17,9 +16,6 @@ useHead({
   },
   titleTemplate: title => (title ? `${title} · ${t('app.title')}` : t('app.title')),
 })
-
-// Toasts sit on the inline-end side: bottom-left in Arabic, bottom-right in English.
-const toastPosition = computed(() => (dir.value === 'rtl' ? 'bottom-left' : 'bottom-right'))
 </script>
 
 <template>
@@ -28,6 +24,6 @@ const toastPosition = computed(() => (dir.value === 'rtl' ? 'bottom-left' : 'bot
     <NuxtLayout>
       <NuxtPage :page-key="pageKey" />
     </NuxtLayout>
-    <Toaster :dir="dir" :position="toastPosition" rich-colors />
+    <LazyAppToaster v-if="toasterRequested" :dir="dir" />
   </ConfigProvider>
 </template>
