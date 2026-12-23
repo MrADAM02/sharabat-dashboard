@@ -184,18 +184,46 @@ function sortCustomers(picked: Customer[], sort: readonly SortSpec[], all: reado
 
 const sortedCache = new WeakMap<Db, Map<string, Int32Array>>()
 
-/** Every customer index sorted by one field (ties by index), built once per field and direction. */
+/**
+ * Every customer index sorted by one field (ties by index), built once per field and direction; all
+ * ten at startup. Typed arrays only, since this runs cold: name needs no sort (nameRank is already a
+ * 0…n−1 permutation), and a descending order comes from the ascending one in a linear pass.
+ */
 export function customersSortedBy(db: Db, sort: SortSpec): Int32Array {
   let byKey = sortedCache.get(db)
   if (!byKey) sortedCache.set(db, (byKey = new Map()))
   const key = `${sort.field}:${sort.dir}`
   let order = byKey.get(key)
-  if (!order) {
-    const all = [...db.customers]
-    sortCustomers(all, [sort], db.customers)
-    order = Int32Array.from(all, c => c.index)
-    byKey.set(key, order)
+  if (order) return order
+  const n = db.customers.length
+  const keys = new Float64Array(n)
+  for (let k = 0; k < n; k++) keys[k] = sortValue(db.customers[k]!, sort.field)
+
+  if (sort.dir === 'desc') {
+    // Key descending, index ascending: the ascending order's equal-key runs, last run first.
+    const asc = customersSortedBy(db, { field: sort.field, dir: 'asc' })
+    order = new Int32Array(n)
+    let out = 0
+    for (let hi = n; hi > 0;) {
+      let lo = hi - 1
+      while (lo > 0 && keys[asc[lo - 1]!] === keys[asc[hi - 1]!]) lo--
+      for (let j = lo; j < hi; j++) order[out++] = asc[j]!
+      hi = lo
+    }
   }
+  else if (sort.field === 'name') {
+    order = new Int32Array(n)
+    for (let k = 0; k < n; k++) order[keys[k]!] = k
+  }
+  else {
+    // Integer keys (halalas, counts, seconds): one native sort of key × n + index.
+    const packed = new Float64Array(n)
+    for (let k = 0; k < n; k++) packed[k] = keys[k]! * n + k
+    packed.sort()
+    order = new Int32Array(n)
+    for (let k = 0; k < n; k++) order[k] = packed[k]! % n
+  }
+  byKey.set(key, order)
   return order
 }
 

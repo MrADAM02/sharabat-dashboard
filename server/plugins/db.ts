@@ -4,8 +4,7 @@ import { db } from '../utils/db'
 import { warmOrderJson } from '../utils/order-json'
 import { warmOrderSort } from '../utils/orders-query'
 import { inventoryRows } from '../utils/inventory'
-import { customerIndex, customersSortedBy } from '../utils/customers'
-import { DEFAULT_CUSTOMER_SORT } from '#shared/utils/default-sort'
+import { CUSTOMER_SORT_FIELDS, customerIndex, customersSortedBy } from '../utils/customers'
 import { rollups } from '../utils/rollup'
 
 export default defineNitroPlugin(() => {
@@ -15,5 +14,5 @@ export default defineNitroPlugin(() => {
   inventoryRows(db)
   customerIndex(db)
   rollups(db)
-  customersSortedBy(db, DEFAULT_CUSTOMER_SORT[0]!)
+  for (const field of CUSTOMER_SORT_FIELDS) for (const dir of ['asc', 'desc'] as const) customersSortedBy(db, { field, dir })
 })
