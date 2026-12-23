@@ -450,7 +450,10 @@ Changes and open items:
 - `changePct` moved to `shared/utils/change-pct.ts` (used by the server and the live KPIs).
 - **Open:** Chart.js keeps the Overview over 250 KB once charts load. Replacing its two charts with SVG would fix that, but it changes a locked stack decision, so that's the user's call.
 - **Fixed after deploy:** on the build day the data held orders timed later than "now" (the whole anchor day was generated). A build for today now stops the orders at the build moment (`cutoffMs` in the seed; a pinned `SEED_ANCHOR_DATE` keeps the whole day). Regression test in `tests/unit/seed.test.ts`. GitHub Actions were bumped to their Node 24 majors (checkout v7, setup-node v7, pnpm/action-setup v6, upload-artifact v7).
-- **Open:** full-range ("All time") analytics still cost 12–19 ms CPU on the deployed Worker (see M4). The default 30-day views are within budget.
+- **Fixed after deploy: "All time" CPU.** Specs that filter by date only are now answered from daily rollups (per-day prefix sums per breakdown dimension, built at startup, about 10 ms in Node); any other filter still scans. The customers list walks a presorted order, and calendar maths no longer creates `Date` objects.
+  - Node, full window, warm p50 before → after: KPIs 0.89 → 0.05 ms, channel split 1.47 → 0.28, region breakdown 1.02 → 0.04, collection breakdown 1.78 → 0.02, top products 1.74 → 0.05, products 2.07 → 0.08, product detail 1.42 → 0.12, coupons 0.55 → 0.08, customers 2.24 → 0.31. Segments stay at about 0.7 ms, because the endpoint still loops over every customer.
+  - `tests/unit/rollup.test.ts` checks every endpoint, metric, granularity and split for identical results on both paths, plus the customer list against a full sort.
+  - Wide ranges *with* a filter (channel, region, collection…) still scan (KPIs about 0.45 ms in Node). Deployed CPU to be measured after the next deploy.
 
 ---
 

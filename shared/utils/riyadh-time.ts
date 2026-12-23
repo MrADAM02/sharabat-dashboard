@@ -1,6 +1,7 @@
 // Riyadh is UTC+3 all year (no DST), so Riyadh calendar maths is plain offset arithmetic.
 // Store UTC; bucket by Riyadh day. This is the only place that knows the offset.
 import type { IsoDate } from '../types/common'
+import { civilFromDays, daysFromCivil } from './civil-date'
 
 export const RIYADH_OFFSET_MS = 3 * 60 * 60 * 1000
 export const DAY_MS = 24 * 60 * 60 * 1000
@@ -18,7 +19,9 @@ export function riyadhDayStartMs(day: number): number {
 }
 
 export function dayToIsoDate(day: number): IsoDate {
-  return new Date(day * DAY_MS).toISOString().slice(0, 10)
+  const [y, m, d] = civilFromDays(day)
+  if (y < 1000 || y > 9999) return new Date(day * DAY_MS).toISOString().slice(0, 10)
+  return `${y}-${m < 10 ? '0' : ''}${m}-${d < 10 ? '0' : ''}${d}`
 }
 
 export function isValidIsoDate(value: string): boolean {
@@ -57,8 +60,8 @@ export function weekStartDay(day: number): number {
 }
 
 export function monthStartDay(day: number): number {
-  const d = new Date(day * DAY_MS)
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / DAY_MS
+  const [y, m] = civilFromDays(day)
+  return daysFromCivil(y, m, 1)
 }
 
 /** ISO instant ("…Z", second precision) for an epoch in ms. */

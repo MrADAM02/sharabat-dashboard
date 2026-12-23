@@ -18,6 +18,7 @@ import { halalasToSar } from '#shared/utils/money'
 import { dayToIsoDate, daysInRange, isoDateToDay, monthStartDay, weekStartDay, addDays } from '#shared/utils/riyadh-time'
 import type { Db } from './hydrate'
 import { filterOrders } from './orders-query'
+import { addRange, couponDiscount, onlyDateFilter, type RollupDimension, rollups } from './rollup'
 
 const RETURNED = ORDER_STATUSES.indexOf('returned')
 
@@ -73,6 +74,14 @@ function bucketsOf(range: DateRange, granularity: Granularity): Buckets {
   }
   return { starts, ofDay, fromDay }
 }
+
+/** Each bucket's Riyadh days within the range: [first, last]. */
+function bucketDays(bk: Buckets): [number, number][] {
+  const toDay = bk.fromDay + bk.ofDay.length - 1
+  return bk.starts.map((start, b) => [Math.max(start, bk.fromDay), b + 1 < bk.starts.length ? bk.starts[b + 1]! - 1 : toDay])
+}
+
+const rangeDays = (range: DateRange): [number, number] => [isoDateToDay(range.from), isoDateToDay(range.to)]
 
 // ---------------------------------------------------------------- accumulation
 
@@ -196,6 +205,17 @@ function accumulate(
   return a
 }
 
+/**
+ * The same sums from the daily rollups, for specs that filter by date only: `keys` keys of `dim`
+ * per day range, laid out range-major (index = range × keys + key), like accumulate()'s buckets.
+ */
+function rolled(db: Db, dim: RollupDimension, ranges: [number, number][], keys: number, keyStart = 0): Accs {
+  const r = rollups(db)
+  const a = newAccs(ranges.length * keys)
+  ranges.forEach(([from, to], b) => addRange(r, dim, from, to, a, b * keys, keys, keyStart))
+  return a
+}
+
 const round4 = (x: number) => Math.round(x * 10_000) / 10_000
 
 /** A metric's value for bucket b. Money in SAR, ratios 0–1. */
@@ -224,9 +244,12 @@ function inRange(spec: FilterSpec, range: DateRange): FilterSpec {
 export function kpiSummary(db: Db, spec: FilterSpec, finance: boolean): KpiSummaryDto {
   const pf = productFilterOf(spec)
   const zero = () => 0
-  const cur = accumulate(db, filterOrders(db, spec), pf, 1, zero)
+  const run = (range: DateRange) => onlyDateFilter(spec)
+    ? rolled(db, 'total', [rangeDays(range)], 1)
+    : accumulate(db, filterOrders(db, inRange(spec, range)), pf, 1, zero)
+  const cur = run(spec)
   const cmp = compareRangeOf(spec, spec.compare)
-  const prev = cmp && rangeInData(db, cmp) ? accumulate(db, filterOrders(db, inRange(spec, cmp)), pf, 1, zero) : null
+  const prev = cmp && rangeInData(db, cmp) ? run(cmp) : null
 
   const kpi = (value: (a: Accs) => number): KpiValue => {
     const v = value(cur)
@@ -249,13 +272,15 @@ export function kpiSummary(db: Db, spec: FilterSpec, finance: boolean): KpiSumma
   return summary
 }
 
-function splitOf(db: Db, split: SeriesSplit): { keys: string[], of: (i: number) => number } {
+interface Split { dim: RollupDimension, keys: string[], of: (i: number) => number }
+
+function splitOf(db: Db, split: SeriesSplit): Split {
   const o = db.orders
   switch (split) {
-    case 'channel': return { keys: [...CHANNELS], of: i => o.channel[i]! }
-    case 'paymentMethod': return { keys: [...PAYMENT_METHODS], of: i => o.payment[i]! }
-    case 'status': return { keys: [...ORDER_STATUSES], of: i => o.status[i]! }
-    case 'region': return { keys: db.reference.regions.map(r => r.code), of: i => o.region[i]! }
+    case 'channel': return { dim: 'channel', keys: [...CHANNELS], of: i => o.channel[i]! }
+    case 'paymentMethod': return { dim: 'paymentMethod', keys: [...PAYMENT_METHODS], of: i => o.payment[i]! }
+    case 'status': return { dim: 'status', keys: [...ORDER_STATUSES], of: i => o.status[i]! }
+    case 'region': return { dim: 'region', keys: db.reference.regions.map(r => r.code), of: i => o.region[i]! }
   }
 }
 
@@ -264,12 +289,14 @@ export function timeSeries(db: Db, spec: FilterSpec, metric: Metric, splitBy?: S
   const pf = productFilterOf(spec)
   const o = db.orders
 
-  const series = (range: DateRange, split: { keys: string[], of: (i: number) => number } | null) => {
+  const series = (range: DateRange, split: Split | null) => {
     const bk = bucketsOf(range, granularity)
     const width = split ? split.keys.length : 1
     const bucket = (i: number) => bk.ofDay[o.day[i]! - bk.fromDay]!
-    const a = accumulate(db, filterOrders(db, inRange(spec, range)), pf, bk.starts.length * width,
-      split ? i => bucket(i) * width + split.of(i) : bucket)
+    const a = onlyDateFilter(spec)
+      ? rolled(db, split ? split.dim : 'total', bucketDays(bk), width)
+      : accumulate(db, filterOrders(db, inRange(spec, range)), pf, bk.starts.length * width,
+          split ? i => bucket(i) * width + split.of(i) : bucket)
     return (s: number): SeriesPoint[] =>
       bk.starts.map((day, b) => ({ bucket: dayToIsoDate(day), value: metricValue(a, b * width + s, metric) }))
   }
@@ -314,10 +341,12 @@ export function breakdown(db: Db, spec: FilterSpec, by: BreakdownDimension, metr
   const dim = dimensionOf(db, by)
   const pf = productFilterOf(spec)
   const size = dim.keys.length
-  const run = (s: FilterSpec) => accumulate(db, filterOrders(db, s), pf, size, dim.order ?? null, dim.line ?? null)
+  const run = (range: DateRange) => onlyDateFilter(spec)
+    ? rolled(db, by, [rangeDays(range)], size)
+    : accumulate(db, filterOrders(db, inRange(spec, range)), pf, size, dim.order ?? null, dim.line ?? null)
   const cur = run(spec)
   const cmp = usableCompare(db, spec)
-  const prev = cmp ? run(inRange(spec, cmp)) : null
+  const prev = cmp ? run(cmp) : null
 
   // Ratios (aov, returnRate) don't add up: their total is the overall ratio, and `share` is the share of orders.
   const additive = isAdditive(metric)
@@ -352,9 +381,12 @@ export function topProducts(db: Db, spec: FilterSpec, limit: number): TopProduct
   const pf = productFilterOf(spec)
   const size = db.products.length
   const product = (l: number) => db.orders.lineProduct[l]!
-  const cur = accumulate(db, filterOrders(db, spec), pf, size, null, product)
+  const run = (range: DateRange) => onlyDateFilter(spec)
+    ? rolled(db, 'product', [rangeDays(range)], size)
+    : accumulate(db, filterOrders(db, inRange(spec, range)), pf, size, null, product)
+  const cur = run(spec)
   const cmp = usableCompare(db, spec)
-  const prev = cmp ? accumulate(db, filterOrders(db, inRange(spec, cmp)), pf, size, null, product) : null
+  const prev = cmp ? run(cmp) : null
   return db.products
     .map((p, k) => ({ p, k }))
     .filter(({ k }) => cur.units[k]! > 0)
@@ -374,7 +406,9 @@ export function topProducts(db: Db, spec: FilterSpec, limit: number): TopProduct
 
 /** Units and revenue (halalas, line level) per product index over the spec. */
 export function salesByProduct(db: Db, spec: FilterSpec): { units: Float64Array, revenue: Float64Array } {
-  const a = accumulate(db, filterOrders(db, spec), productFilterOf(spec), db.products.length, null, l => db.orders.lineProduct[l]!)
+  const a = onlyDateFilter(spec)
+    ? rolled(db, 'product', [rangeDays(spec)], db.products.length)
+    : accumulate(db, filterOrders(db, spec), productFilterOf(spec), db.products.length, null, l => db.orders.lineProduct[l]!)
   return { units: a.units, revenue: a.revenue }
 }
 
@@ -383,7 +417,9 @@ export function productSeries(db: Db, spec: FilterSpec, product: number): { gran
   const granularity = spec.granularity ?? autoGranularity(spec)
   const bk = bucketsOf(spec, granularity)
   const o = db.orders
-  const a = accumulate(db, filterOrders(db, spec), productFilterOf(spec, product), bk.starts.length, i => bk.ofDay[o.day[i]! - bk.fromDay]!)
+  const a = onlyDateFilter(spec)
+    ? rolled(db, 'product', bucketDays(bk), 1, product)
+    : accumulate(db, filterOrders(db, spec), productFilterOf(spec, product), bk.starts.length, i => bk.ofDay[o.day[i]! - bk.fromDay]!)
   let units = 0
   let revenue = 0
   for (let b = 0; b < bk.starts.length; b++) {
@@ -402,12 +438,25 @@ export function couponPerformance(db: Db, spec: FilterSpec): PagedResult<CouponP
   const orders = new Float64Array(n)
   const revenue = new Float64Array(n)
   const discount = new Float64Array(n)
-  for (const i of filterOrders(db, { ...spec, coupon: undefined })) {
-    const k = o.coupon[i]!
-    if (k < 0) continue
-    orders[k]!++
-    revenue[k]! += o.total[i]!
-    discount[k]! += o.discount[i]!
+  const scope = { ...spec, coupon: undefined }
+  if (onlyDateFilter(scope)) {
+    const r = rollups(db)
+    const [from, to] = rangeDays(spec)
+    const a = rolled(db, 'coupon', [[from, to]], n)
+    for (let k = 0; k < n; k++) {
+      orders[k] = a.orders[k]!
+      revenue[k] = a.revenue[k]!
+      discount[k] = couponDiscount(r, k, from, to)
+    }
+  }
+  else {
+    for (const i of filterOrders(db, scope)) {
+      const k = o.coupon[i]!
+      if (k < 0) continue
+      orders[k]!++
+      revenue[k]! += o.total[i]!
+      discount[k]! += o.discount[i]!
+    }
   }
   const rows: CouponPerformanceDto[] = []
   db.reference.coupons.forEach((c, k) => {

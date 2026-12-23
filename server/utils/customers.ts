@@ -10,7 +10,8 @@ import { halalasToSar } from '#shared/utils/money'
 import { dayToIsoDate, riyadhDay, toIsoDateTime } from '#shared/utils/riyadh-time'
 import type { Customer, Db } from './hydrate'
 import { formatPhone, toOrderListItem } from './order-dto'
-import { filterOrders } from './orders-query'
+import { dateSlice, filterOrders } from './orders-query'
+import { onlyDateFilter } from './rollup'
 
 export const CUSTOMER_SORT_FIELDS = ['name', 'ltv', 'orderCount', 'firstOrderAt', 'lastOrderAt'] as const
 export const RECENT_ORDERS = 10
@@ -114,16 +115,31 @@ export function toCustomerListItem(db: Db, c: Customer): CustomerListItemDto {
   }
 }
 
-/** Customer indexes with at least one order matching the spec, and their matching revenue (halalas). */
-function activeCustomers(db: Db, spec: FilterSpec): { active: Uint8Array, revenue: Float64Array } {
+/** Customers with at least one order matching the spec, how many, and their matching revenue (halalas). */
+function activeCustomers(db: Db, spec: FilterSpec): { active: Uint8Array, count: number, revenue: Float64Array } {
   const active = new Uint8Array(db.customers.length)
   const revenue = new Float64Array(db.customers.length)
+  let count = 0
+  if (onlyDateFilter(spec)) {
+    // Date range only: read the slice directly, without building an index list (the "All time" case).
+    const [start, end] = dateSlice(db, spec)
+    const customer = db.orders.customer
+    const total = db.orders.total
+    for (let i = start; i < end; i++) {
+      const c = customer[i]!
+      count += 1 - active[c]!
+      active[c] = 1
+      revenue[c]! += total[i]!
+    }
+    return { active, count, revenue }
+  }
   for (const i of filterOrders(db, spec)) {
     const c = db.orders.customer[i]!
+    count += 1 - active[c]!
     active[c] = 1
     revenue[c]! += db.orders.total[i]!
   }
-  return { active, revenue }
+  return { active, count, revenue }
 }
 
 function sortValue(c: Customer, field: string): number {
@@ -166,27 +182,65 @@ function sortCustomers(picked: Customer[], sort: readonly SortSpec[], all: reado
   for (let k = 0; k < packed.length; k++) picked[k] = all[packed[k]! % n]!
 }
 
+const sortedCache = new WeakMap<Db, Map<string, Int32Array>>()
+
+/** Every customer index sorted by one field (ties by index), built once per field and direction. */
+export function customersSortedBy(db: Db, sort: SortSpec): Int32Array {
+  let byKey = sortedCache.get(db)
+  if (!byKey) sortedCache.set(db, (byKey = new Map()))
+  const key = `${sort.field}:${sort.dir}`
+  let order = byKey.get(key)
+  if (!order) {
+    const all = [...db.customers]
+    sortCustomers(all, [sort], db.customers)
+    order = Int32Array.from(all, c => c.index)
+    byKey.set(key, order)
+  }
+  return order
+}
+
 export function customerList(db: Db, spec: FilterSpec): PagedResult<CustomerListItemDto> {
   // q and segments are about the customer here, not the order (the order search can't match an id).
-  const { active } = activeCustomers(db, { ...spec, q: undefined, segments: [] })
+  const { active, count } = activeCustomers(db, { ...spec, q: undefined, segments: [] })
   const q = spec.q?.trim().toLowerCase()
   const segments = new Set(spec.segments)
-  const picked: Customer[] = []
-  for (const c of db.customers) {
-    if (!active[c.index]) continue
-    if (segments.size && !segments.has(c.segment)) continue
-    if (q && !c.search.includes(q) && c.id.toLowerCase() !== q) continue
-    picked.push(c)
-  }
+  const matches = (c: Customer) => (!segments.size || segments.has(c.segment)) && (!q || c.search.includes(q) || c.id.toLowerCase() === q)
   const sort = (spec.sort.length ? spec.sort : DEFAULT_CUSTOMER_SORT).filter(s => (CUSTOMER_SORT_FIELDS as readonly string[]).includes(s.field))
-  sortCustomers(picked, sort, db.customers)
   const startAt = (spec.page - 1) * spec.pageSize
+  const endAt = startAt + spec.pageSize
+  let page: Customer[]
+  let totalCount: number
+
+  if (sort.length <= 1) {
+    // One sort key (the UI's case): walk the presorted order. Without customer filters the total is
+    // the active count, so the walk stops at the end of the page.
+    const order = customersSortedBy(db, sort[0] ?? DEFAULT_CUSTOMER_SORT[0]!)
+    const filtered = segments.size > 0 || !!q
+    page = []
+    totalCount = 0
+    for (let k = 0; k < order.length; k++) {
+      const c = db.customers[order[k]!]!
+      if (!active[c.index] || (filtered && !matches(c))) continue
+      if (totalCount >= startAt && totalCount < endAt) page.push(c)
+      totalCount++
+      if (!filtered && totalCount >= endAt) {
+        totalCount = count
+        break
+      }
+    }
+  }
+  else {
+    const picked = db.customers.filter(c => active[c.index] && matches(c))
+    sortCustomers(picked, sort, db.customers)
+    page = picked.slice(startAt, endAt)
+    totalCount = picked.length
+  }
   return {
-    items: picked.slice(startAt, startAt + spec.pageSize).map(c => toCustomerListItem(db, c)),
+    items: page.map(c => toCustomerListItem(db, c)),
     page: spec.page,
     pageSize: spec.pageSize,
-    totalCount: picked.length,
-    totalPages: Math.ceil(picked.length / spec.pageSize),
+    totalCount,
+    totalPages: Math.ceil(totalCount / spec.pageSize),
   }
 }
 

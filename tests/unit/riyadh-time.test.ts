@@ -3,6 +3,7 @@ import {
   addDays, dayOfWeek, dayToIsoDate, daysInRange, isoDateToDay, isValidIsoDate, monthStartDay, riyadhDay,
   riyadhDayStartMs, riyadhToday, weekStartDay,
 } from '#shared/utils/riyadh-time'
+import { civilFromDays, daysFromCivil } from '#shared/utils/civil-date'
 
 describe('riyadh-time', () => {
   it('starts the Riyadh day at 21:00Z the previous UTC day', () => {
@@ -32,5 +33,23 @@ describe('riyadh-time', () => {
     expect(dayOfWeek(fri)).toBe(5)
     expect(dayToIsoDate(weekStartDay(fri))).toBe('2026-12-20')
     expect(dayToIsoDate(monthStartDay(fri))).toBe('2026-12-01')
+  })
+})
+
+describe('civil-date arithmetic', () => {
+  it('matches Date for every day from 1900 to 2100', () => {
+    const DAY = 86_400_000
+    const from = Date.UTC(1900, 0, 1) / DAY
+    const to = Date.UTC(2100, 11, 31) / DAY
+    for (let day = from; day <= to; day++) {
+      const d = new Date(day * DAY)
+      const iso = d.toISOString().slice(0, 10)
+      const month = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / DAY
+      if (civilFromDays(day).join() !== [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()].join()) throw new Error(`civilFromDays ${iso}`)
+      if (daysFromCivil(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) !== day) throw new Error(`daysFromCivil ${iso}`)
+      if (dayToIsoDate(day) !== iso) throw new Error(`dayToIsoDate ${iso}`)
+      if (monthStartDay(day) !== month) throw new Error(`monthStartDay ${iso}`)
+    }
+    expect(true).toBe(true)
   })
 })
