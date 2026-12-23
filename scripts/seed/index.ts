@@ -28,7 +28,9 @@ function main() {
   if (missing.length) console.warn(`[seed] No Ramadan/Eid dates for ${missing.join(', ')}: add them to scripts/seed/calendar.ts.`)
 
   const started = performance.now()
-  const dataset = generate({ anchorDate, seed: DEFAULT_SEED })
+  // Built for today: no orders after the build moment (a pinned anchor keeps the whole day).
+  const cutoffMs = process.env.SEED_ANCHOR_DATE ? undefined : Date.now()
+  const dataset = generate({ anchorDate, seed: DEFAULT_SEED, cutoffMs })
   const source = renderModule(JSON.stringify(dataset))
   const gzipped = gzipSync(source, { level: 9 }).length
 

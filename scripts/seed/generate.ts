@@ -26,6 +26,12 @@ const SHIPPING_FEE = 2_500
 export interface GenerateOptions {
   anchorDate: IsoDate
   seed?: number
+  /**
+   * Last moment with orders (epoch ms). A build on the anchor day passes "now", so the data never
+   * holds orders later than the build; order statuses age against it too. Omitted: the whole
+   * anchor day (deterministic for a pinned anchor).
+   */
+  cutoffMs?: number
 }
 
 // ---------------------------------------------------------------- random helpers
@@ -109,12 +115,12 @@ function windowStart(anchorDay: number): number {
 }
 
 // ---------------------------------------------------------------- generator
-export function generate({ anchorDate, seed = DEFAULT_SEED }: GenerateOptions): EncodedDataset {
+export function generate({ anchorDate, seed = DEFAULT_SEED, cutoffMs }: GenerateOptions): EncodedDataset {
   faker.seed(seed)
   const anchorDay = isoDateToDay(anchorDate)
   const firstDay = windowStart(anchorDay)
   const startMs = riyadhDayStartMs(firstDay)
-  const endMs = riyadhDayStartMs(anchorDay + 1) - 1000
+  const endMs = Math.min(riyadhDayStartMs(anchorDay + 1) - 1000, cutoffMs ?? Infinity)
   const dayCount = anchorDay - firstDay + 1
   const calendar = buildCalendar(firstDay, anchorDay)
 
@@ -226,6 +232,8 @@ export function generate({ anchorDate, seed = DEFAULT_SEED }: GenerateOptions): 
     }
 
     const seconds = di * 86_400 + secondsOfDay[i]!
+    // Orders are generated in time order, so everything after the cutoff is the tail.
+    if (startMs + seconds * 1000 > endMs) break
     orders.dt.push(seconds - prevSeconds)
     prevSeconds = seconds
 

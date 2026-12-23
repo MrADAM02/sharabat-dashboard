@@ -449,6 +449,7 @@ Changes and open items:
 - Live orders update revenue, orders, units and AOV. New customers and return rate wait for the next fetch. With a collections/packTypes filter, live orders aren't counted (the event has no lines).
 - `changePct` moved to `shared/utils/change-pct.ts` (used by the server and the live KPIs).
 - **Open:** Chart.js keeps the Overview over 250 KB once charts load. Replacing its two charts with SVG would fix that, but it changes a locked stack decision, so that's the user's call.
+- **Fixed after deploy:** on the build day the data held orders timed later than "now" (the whole anchor day was generated). A build for today now stops the orders at the build moment (`cutoffMs` in the seed; a pinned `SEED_ANCHOR_DATE` keeps the whole day). Regression test in `tests/unit/seed.test.ts`. GitHub Actions were bumped to their Node 24 majors (checkout v7, setup-node v7, pnpm/action-setup v6, upload-artifact v7).
 - **Open:** full-range ("All time") analytics still cost 12–19 ms CPU on the deployed Worker (see M4). The default 30-day views are within budget.
 
 ---

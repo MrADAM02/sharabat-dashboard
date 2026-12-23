@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { generate } from '../../scripts/seed/generate'
+import { hydrate } from '../../server/utils/hydrate'
 import { ANCHOR, fixture } from './fixture'
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -20,6 +21,21 @@ describe('seed', () => {
     expect(meta.firstDate).toBe('2025-06-21')
     expect(meta.anchorDate).toBe(ANCHOR)
     expect(meta.generatedAt).toBe('2026-12-20T20:59:59Z')
+  })
+
+  it('holds no orders after the cutoff (a build on the anchor day)', () => {
+    // Regression: built during the anchor day, the data used to include orders later that day.
+    const cutoffMs = Date.parse(`${ANCHOR}T09:30:00Z`) // 12:30 Riyadh
+    const cut = generate({ anchorDate: ANCHOR, cutoffMs })
+    const full = fixture().data
+    expect(cut.meta.endMs).toBe(cutoffMs)
+    expect(cut.meta.generatedAt).toBe(`${ANCHOR}T09:30:00Z`)
+    const db = hydrate(cut)
+    expect(db.orders.createdMs[db.orders.count - 1]).toBeLessThanOrEqual(cutoffMs)
+    // Only the anchor day's afternoon and evening are missing; everything before is the same.
+    expect(cut.orders.dt.length).toBeLessThan(full.orders.dt.length)
+    expect(cut.orders.dt.length).toBeGreaterThan(full.orders.dt.length - 120)
+    expect(cut.orders.dt).toEqual(full.orders.dt.slice(0, cut.orders.dt.length))
   })
 
   it('has the planned volume and stays within the gzip budget', () => {
